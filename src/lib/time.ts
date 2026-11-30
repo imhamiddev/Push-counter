@@ -8,6 +8,4 @@ export function rangeStart(r: Range): Date {
   if (r === "week") t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 1) % 7));
   return new Date(t.getTime() - OFFSET);
 }
-export const fa = (n: number) => n.toLocaleString("fa-IR");
-export const jalaliDate = (d: Date) =>
-  new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", dateStyle: "long" }).format(d);
+export const num = (n: number) => n.toLocaleString("en-US");

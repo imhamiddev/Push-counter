@@ -3,27 +3,37 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PushupCounter, type Feedback } from "@/lib/pushup-counter";
-import { ChevronRight, CircleCheck, OctagonAlert, Play, Ruler, Square, Trophy, TriangleAlert, Check } from "lucide-react";
-import { BodyLineFig, HandsFig, PhoneSetupFig } from "../figures";
-import "./push.css";
+import { ArrowLeft, Check, CircleCheck, OctagonAlert, Play, Ruler, Square, Trophy, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/arc/button/button";
+import { Logo } from "@/components/site/brand";
+import { BodyLineFig, HandsFig, PhoneSetupFig } from "@/components/site/figures";
+import { num } from "@/lib/time";
+import styles from "./push.module.css";
 
 const WASM = "/mediapipe/wasm"; // self-hosted, see scripts/prepare-assets.mjs
 const MODEL = "/models/pose_landmarker_full.task"; // self-hosted
 type Tone = "ok" | "warn" | "bad";
 const HINT: Record<Feedback, [Tone, string]> = {
-  "no-body": ["bad", "شانه‌ها و دست‌هایت دیده نمی‌شود؛ کمی عقب‌تر برو"],
-  "get-ready": ["warn", "دست‌ها را صاف کن تا شمارش شروع شود"],
-  "bad-form": ["bad", "بدنت را صاف نگه دار؛ کمر نیفتد، باسن بالا نرود"],
-  active: ["ok", "عالی؛ ادامه بده"],
-  shallow: ["warn", "پایین‌تر برو؛ آرنج‌ها را بیشتر خم کن"],
-  "too-fast": ["warn", "آهسته‌تر؛ حرکت را کنترل‌شده انجام بده"],
+  "no-body": ["bad", "I can't see your shoulders and hands. Move back a little."],
+  "get-ready": ["warn", "Straighten your arms to start counting."],
+  "bad-form": ["bad", "Keep your body straight. Don't let your back sag or hips rise."],
+  active: ["ok", "Good. Keep going."],
+  shallow: ["warn", "Go lower. Bend your elbows more."],
+  "too-fast": ["warn", "Slow down. Control the movement."],
 };
 const ICON = { ok: CircleCheck, warn: TriangleAlert, bad: OctagonAlert } as const;
-const CHECKS = ["نور اتاق کافی باشد و پشت سرت نور شدید نباشد.", "قبل از اولین تکرار، دست‌ها را یک لحظه کامل صاف کن.", "اگر خط‌ها قرمز شد یعنی شانه‌ها یا دست‌ها دیده نمی‌شوند؛ کمی عقب‌تر برو."];
+const CHECKS = [
+  "Use a well-lit room, without a bright window or lamp behind you.",
+  "Hold your arms fully straight for a moment before the first rep.",
+  "If the skeleton turns dashed, your shoulders or hands are out of view. Move back a little.",
+];
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
 const JOINTS = [0, 11, 12, 13, 14, 15, 16];
 type Phase = "idle" | "loading" | "counting" | "saving" | "done";
 type LM = { x: number; y: number };
+
+// Arc palette, drawn on the camera frame. Good form = solid line, lost or bad form = dashed line.
+const INK = "#262931", PAPER = "#f8f7f5", WHITE = "#ffffff";
 
 function draw(cv: HTMLCanvasElement, v: HTMLVideoElement, pts: LM[] | undefined, ok: boolean) {
   const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
@@ -34,13 +44,17 @@ function draw(cv: HTMLCanvasElement, v: HTMLVideoElement, pts: LM[] | undefined,
   const s = Math.min(cw / v.videoWidth, ch / v.videoHeight); // contain: show the whole frame, no crop
   const ox = (cw - v.videoWidth * s) / 2, oy = (ch - v.videoHeight * s) / 2;
   const P = (i: number) => [cw - (ox + pts[i].x * v.videoWidth * s), oy + pts[i].y * v.videoHeight * s]; // mirrored like the video
-  const col = ok ? "#2EE59D" : "#FF5A4D";
-  g.lineCap = "round"; g.lineWidth = 5; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 12;
-  for (const [a, b] of BONES) { const [x1, y1] = P(a), [x2, y2] = P(b); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
-  g.shadowBlur = 0;
+  g.lineCap = "round";
+  const stroke = (width: number, color: string, dash: number[]) => {
+    g.lineWidth = width; g.strokeStyle = color; g.setLineDash(dash);
+    for (const [a, b] of BONES) { const [x1, y1] = P(a), [x2, y2] = P(b); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+  };
+  stroke(9, "rgba(38,41,49,.55)", []); // dark under-stroke keeps the line readable on any background
+  stroke(4, PAPER, ok ? [] : [10, 10]);
+  g.setLineDash([]);
   for (const i of JOINTS) {
     const [x, y] = P(i), big = i === 13 || i === 14 || i === 15 || i === 16;
-    g.beginPath(); g.arc(x, y, big ? 9 : 6, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 3; g.strokeStyle = col; g.stroke();
+    g.beginPath(); g.arc(x, y, big ? 9 : 6, 0, 7); g.fillStyle = ok ? WHITE : INK; g.fill(); g.lineWidth = 3; g.strokeStyle = ok ? INK : PAPER; g.stroke();
   }
 }
 
@@ -95,7 +109,7 @@ export default function PushClient() {
       setPhase("counting");
     } catch {
       stop.current();
-      setError("دسترسی به دوربین یا بارگذاری مدل ممکن نشد. اجازه دوربین را بررسی کن و دوباره تلاش کن.");
+      setError("Could not open the camera or load the pose model. Check that camera access is allowed, then try again.");
       setPhase("idle");
     }
   }
@@ -108,49 +122,78 @@ export default function PushClient() {
     const r = await fetch("/api/sessions", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ count: n, durationSec: Math.max(1, Math.round((performance.now() - startedAt.current) / 1000)) }),
-    });
-    if (r.ok) setPhase("done"); else { setError("ذخیره نتیجه ناموفق بود. دوباره پایان را بزن."); setPhase("counting"); }
+    }).catch(() => null);
+    if (r?.ok) setPhase("done"); else { setError("Saving your result failed. Tap Finish Session to try again."); setPhase("counting"); }
   }
 
-  const fa = (n: number) => n.toLocaleString("fa-IR");
   if (phase === "done") return (
-    <main className="done"><div className="box">
-      <Trophy size={44} aria-hidden /><div className="big">{fa(count)}</div><h1>پوش‌آپ ثبت شد</h1>
-      <p className="muted">نتیجه‌ات به جدول رتبه‌بندی اضافه شد.</p>
-      <button className="btn tape" onClick={() => router.replace("/home")}>بازگشت به خانه</button>
-    </div></main>
+    <main id="main" className={styles.done}>
+      <div className={styles.doneCard}>
+        <span className={styles.trophy}><Trophy size={20} strokeWidth={1.75} aria-hidden="true" /></span>
+        <p className={styles.eyebrow}>Session saved</p>
+        <p className={styles.doneNum}>{num(count)}</p>
+        <h1 className={styles.doneTitle}>{count === 1 ? "Push-up logged" : "Push-ups logged"}</h1>
+        <p className={styles.sub}>Your result is on the leaderboard.</p>
+        <div className={styles.doneActions}>
+          <Button size="lg" onClick={() => router.replace("/home")}>Back To Home</Button>
+          <Button size="lg" variant="secondary" onClick={() => { setCount(0); setPhase("idle"); }}>Go Again</Button>
+        </div>
+      </div>
+    </main>
   );
 
   const showLive = phase !== "idle";
   const [tone, text] = HINT[fb];
+  const ToneIcon = ICON[tone];
   return (
     <>
       {!showLive && (
-        <main className="guide">
-          <div className="top"><Link className="back" href="/home"><ChevronRight size={18} aria-hidden />بازگشت</Link></div>
-          <div><h1>قبل از شروع، گوشی و بدنت را بچین</h1><p className="sub">با این سه کار، دوربین دست‌ها و شانه‌هایت را می‌بیند و تکرارهایت شمرده می‌شوند.</p></div>
-          <ol className="gsteps">
-            <li><div className="fig"><PhoneSetupFig /></div><div><h3>گوشی را روی زمین بگذار</h3><p>روبه‌روی سرت، حدود یک متر دورتر؛ سر، شانه‌ها و دست‌هایت باید در تصویر باشند (دیده شدن پاها لازم نیست).</p></div></li>
-            <li><div className="fig"><HandsFig /></div><div><h3>دست‌ها را زیر شانه‌ها بگذار</h3><p>کف دست‌ها هم‌عرض شانه روی زمین، انگشت‌ها رو به جلو و مچ‌ها زیر شانه‌ها.</p></div></li>
-            <li><div className="fig"><BodyLineFig /></div><div><h3>کامل پایین برو و کامل بالا بیا</h3><p>در هر تکرار آرنج‌ها را خوب خم کن و در بالا دست‌ها را کامل صاف کن.</p></div></li>
-          </ol>
-          <ul className="checks">{CHECKS.map((c) => <li key={c}><Check size={16} strokeWidth={3} aria-hidden />{c}</li>)}</ul>
-          {error && <p className="danger" role="alert">{error}</p>}
-          <div className="startbar"><button className="btn blue" onClick={start}><Play size={18} aria-hidden />فهمیدم، شروع کن</button></div>
-        </main>
+        <div className={styles.guide}>
+          <header className={`page ${styles.top}`}>
+            <Logo href="/home" />
+            <Link className={styles.back} href="/home"><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />Back</Link>
+          </header>
+          <main id="main" className={`page ${styles.body}`}>
+            <div className={styles.intro}>
+              <h1 className={styles.h1}>Set Up Before You Start</h1>
+              <p className={styles.sub}>Do these three things and the camera will see your head, shoulders and hands, so every clean rep is counted.</p>
+            </div>
+            <ol className={styles.steps}>
+              {[
+                [<PhoneSetupFig key="a" />, "Put The Phone On The Floor", "Stand it upright in front of your head, about one meter away. Your head, shoulders and hands must be in frame. Your legs don't need to be."],
+                [<HandsFig key="b" />, "Hands Under Shoulders", "Palms flat and shoulder-width apart, fingers pointing forward, wrists directly under your shoulders."],
+                [<BodyLineFig key="c" />, "All The Way Down, All The Way Up", "Bend your elbows well past 90 degrees on every rep, and fully straighten your arms at the top."],
+              ].map(([fig, title, desc], i) => (
+                <li key={title as string} className={styles.step}>
+                  <div className={styles.fig}>{fig}</div>
+                  <div className={styles.stepText}>
+                    <span className={styles.caption}>Step {i + 1}</span>
+                    <h2 className={styles.stepTitle}>{title}</h2>
+                    <p className={styles.stepDesc}>{desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <ul className={styles.checks} aria-label="Quick checks">{CHECKS.map((c) => <li key={c}><Check size={16} strokeWidth={1.75} aria-hidden="true" />{c}</li>)}</ul>
+            {error && <p className={styles.alert} role="alert"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />{error}</p>}
+          </main>
+          <div className={styles.startbar}><Button size="lg" onClick={start}><Play size={16} strokeWidth={1.75} aria-hidden="true" />Got It, Start Counting</Button></div>
+        </div>
       )}
-      <div className="live" style={{ display: showLive ? undefined : "none" }}>
-        <div className="view">
+      <div className={styles.live} style={{ display: showLive ? undefined : "none" }}>
+        <div className={styles.view}>
           <video ref={video} playsInline muted />
           <canvas ref={canvas} />
-          <div className="hud-top">
-            <div className="hud-count" key={count} aria-live="polite">{fa(count)}</div>
-            <span className="chip"><Ruler size={16} aria-hidden />زاویه آرنج {fa(elbow)}°</span>
-            <div className="banner" data-tone={tone} role="status">{(() => { const I = ICON[tone]; return <I size={22} aria-hidden />; })()}{text}</div>
-            {error && <div className="banner" data-tone="bad" role="alert"><OctagonAlert size={22} aria-hidden />{error}</div>}
+          <div className={styles.hudTop}>
+            <div className={styles.count} key={count} aria-live="polite" aria-label={`${count} push-ups`}>{num(count)}</div>
+            <span className={styles.chip}><Ruler size={16} strokeWidth={1.75} aria-hidden="true" />Elbow angle {num(elbow)}°</span>
+            <div className={styles.banner} data-tone={tone} role="status"><ToneIcon size={16} strokeWidth={1.75} aria-hidden="true" />{text}</div>
+            {error && <div className={styles.banner} data-tone="bad" role="alert"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />{error}</div>}
           </div>
-          {phase === "loading" && <div className="veil">در حال آماده‌سازی دوربین و مدل…</div>}
-          <div className="hud-bot"><button className="btn tape" disabled={phase === "saving" || phase === "loading"} onClick={finish}><Square size={16} fill="currentColor" aria-hidden />پایان تمرین</button></div>
+          {phase === "loading" && <div className={styles.veil} role="status">Getting the camera and pose model ready…</div>}
+          <div className={styles.hudBot}>
+            <Button size="lg" variant="secondary" disabled={phase === "saving" || phase === "loading"} loading={phase === "saving"} onClick={finish}><Square size={16} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />Finish Session</Button>
+          </div>
         </div>
       </div>
     </>

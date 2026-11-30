@@ -1,21 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/inter";
 import "@/components/arc/foundation.css";
 import "./globals.css";
 
-const dana = localFont({ src: "./fonts/DanaVF.woff2", variable: "--font-fa", weight: "100 900", display: "swap" });
+const description = "Do push-ups in front of your phone camera. Pushup Arena counts every clean rep on-device, checks your form live, and ranks you on daily, weekly and all-time boards.";
 
 export const metadata: Metadata = {
-  title: "پوش‌آپ آرنا | شمارش هوشمند پوش‌آپ با دوربین",
-  description: "پوش‌آپ بزن، دوربین می‌شمارد و فرم بدنت را لحظه‌ای بررسی می‌کند. رقابت روزانه و هفتگی، رایگان و بدون نصب.",
-  openGraph: { title: "پوش‌آپ آرنا", description: "شمارش هوشمند پوش‌آپ با دوربین گوشی", locale: "fa_IR", type: "website" },
+  title: { default: "Pushup Arena | Camera-counted push-ups", template: "%s | Pushup Arena" },
+  description,
+  openGraph: { title: "Pushup Arena", description: "Camera-counted push-ups with live form checks and leaderboards.", locale: "en_US", type: "website" },
 };
-export const viewport: Viewport = { themeColor: "#2340C8", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f8f7f5", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fa" dir="rtl" className={dana.variable}>
-      <body>{children}</body>
+    <html lang="en">
+      <body>
+        <a className="skip" href="#main">Skip to content</a>
+        {children}
+      </body>
     </html>
   );
 }

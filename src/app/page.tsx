@@ -1,80 +1,118 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bone, Camera, Check, ChevronDown, Lock, Smartphone, Trophy, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bone, Camera, Check, Lock, Smartphone, Trophy, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Badge } from "@/components/arc/badge/badge";
 import { getUser } from "@/lib/auth";
-import { BodyLineFig, HandsFig, HeroFrame, PhoneSetupFig } from "./figures";
-import { Logo } from "./logo";
-import "./landing.css";
+import { BodyLineFig, HandsFig, HeroFrame, PhoneSetupFig } from "@/components/site/figures";
+import { BoardPreview } from "./landing/board-preview";
+import { Faq } from "./landing/faq";
+import { SiteEnd } from "./landing/site-end";
+import { SiteNav } from "./landing/site-nav";
+import styles from "./landing/landing.module.css";
 
-const FACTS: [LucideIcon, string][] = [[Smartphone, "فقط مرورگر گوشی"], [Lock, "ویدیو ارسال نمی‌شود"], [Check, "رایگان"]];
-const WHY: [LucideIcon, string, string][] = [
-  [Camera, "دوربین می‌شمارد", "گوشی را روبه‌رویت بگذار و پوش‌آپ بزن. نیازی نیست به صفحه دست بزنی."],
-  [Bone, "اسکلت روی تصویر", "شانه، آرنج، مچ، کمر و پا روی تصویر خط می‌خورند تا ببینی دوربین دقیقاً چه چیزی را می‌بیند."],
-  [TriangleAlert, "اشتباه همان لحظه اعلام می‌شود", "کمر افتاده، پایین نرفتن کامل یا حرکت خیلی سریع پیام می‌گیرد و آن تکرار شمرده نمی‌شود."],
-  [Trophy, "جدول روزانه، هفتگی و کلی", "با دوستانت رقابت کن. فقط تکرارهای درست در جدول می‌نشینند."],
-  [Lock, "تصویر از گوشی بیرون نمی‌رود", "پردازش داخل مرورگر انجام می‌شود و فقط تعداد تکرارها ذخیره می‌شود."],
+const FACTS: [LucideIcon, string][] = [[Smartphone, "Runs in your browser"], [Lock, "Video never leaves your phone"], [Check, "Free to use"]];
+const STATS: [string, string][] = [["15 fps", "On-device pose tracking"], ["0", "Videos uploaded"], ["3", "Leaderboards: day, week, all time"], ["1 min", "From sign-up to first rep"]];
+const FEATURES: [LucideIcon, string, string][] = [
+  [Camera, "The Camera Counts", "Prop your phone up and start moving. You never have to touch the screen mid-set."],
+  [Bone, "Skeleton On Screen", "Shoulders, elbows and wrists are drawn over the live image, so you see what the camera sees."],
+  [TriangleAlert, "Form Feedback In The Moment", "Too shallow, too fast or out of frame? You get a hint right away, and that rep is not counted."],
+  [Trophy, "Daily, Weekly And All-Time Boards", "Compete with friends. Only clean reps reach the leaderboard."],
+  [Lock, "Private By Design", "Pose tracking runs inside your browser. Only your rep count and session length are stored."],
+  [Smartphone, "Nothing To Install", "Open the site, allow the camera and go. Works on current Chrome, Safari and Firefox."],
 ];
 const STEPS: [React.ReactNode, string, string][] = [
-  [<PhoneSetupFig key="a" />, "گوشی را روی زمین بگذار", "گوشی را عمودی و روبه‌روی سرت بگذار، حدود یک و نیم تا دو متر دورتر، تا از دست‌ها تا پاها در تصویر باشد."],
-  [<HandsFig key="b" />, "دست‌ها را زیر شانه‌ها بگذار", "کف دست‌ها روی زمین، هم‌عرض شانه و انگشت‌ها رو به جلو. مچ‌ها دقیقاً زیر شانه‌ها باشند."],
-  [<BodyLineFig key="c" />, "بدن را صاف نگه دار", "از سر تا پاشنه یک خط صاف بساز. آرنج‌ها را تا زیر ۱۰۰ درجه خم کن و کامل صاف کن."],
-];
-const FAQ: [string, string][] = [
-  ["آیا ویدیوی من ذخیره می‌شود؟", "نه. تصویر فقط روی گوشی خودت پردازش می‌شود و جایی ارسال نمی‌شود. فقط تعداد تکرارها و زمان تمرین ثبت می‌شود."],
-  ["چه تکراری شمرده می‌شود؟", "تکراری که بدنت صاف باشد، هر دو آرنج به‌اندازه کافی خم شوند و بعد کامل صاف شوند. تکرار نیمه‌کاره یا خیلی سریع شمرده نمی‌شود."],
-  ["گوشی را کجا بگذارم؟", "عمودی روی زمین، تکیه‌داده به دیوار یا یک بطری، روبه‌روی سرت. هرچه کل بدن بهتر دیده شود، شمارش دقیق‌تر است."],
-  ["روی کدام مرورگرها کار می‌کند؟", "روی نسخه‌های جدید کروم، سافاری و فایرفاکس گوشی. فقط باید اجازه‌ی استفاده از دوربین را بدهی."],
+  [<PhoneSetupFig key="a" />, "Set Your Phone Down", "Stand it upright on the floor facing your head, about 1.5 to 2 meters away, so your head, shoulders and hands are in frame."],
+  [<HandsFig key="b" />, "Hands Under Shoulders", "Palms flat, shoulder-width apart, fingers pointing forward. Wrists sit directly under your shoulders."],
+  [<BodyLineFig key="c" />, "Keep One Straight Line", "Hold a line from head to heels. Bend your elbows well past 90 degrees, then fully extend at the top."],
 ];
 
 export default async function Landing() {
   if (await getUser()) redirect("/home");
   return (
-    <div className="lp">
-      <section className="on-mat hero">
-        <div className="wrap">
-          <header className="nav" style={{ gridColumn: "1 / -1" }}>
-            <Logo />
-            <nav aria-label="بخش‌ها"><a href="#why">ویژگی‌ها</a><a href="#setup">راهنمای شروع</a><a href="#faq">سؤال‌ها</a></nav>
-            <div className="act"><Link className="btn sm line-light" href="/login">ورود</Link><Link className="btn sm tape" href="/signup">ثبت‌نام</Link></div>
-          </header>
-          <div>
-            <h1>هر روز یک پوش‌آپ بیشتر</h1>
-            <p className="lead">دوربین گوشی را روبه‌رویت بگذار و پوش‌آپ بزن. تکرارهای درست شمرده می‌شوند و اگر فرم بدنت خراب شد، همان لحظه می‌فهمی.</p>
-            <div className="cta"><Link className="btn tape" href="/signup">شروع رایگان</Link><a className="btn line-light" href="#setup">گوشی را چطور بگذارم؟</a></div>
-            <ul className="facts">{FACTS.map(([I, t]) => <li key={t}><I size={18} aria-hidden />{t}</li>)}</ul>
+    <>
+      <SiteNav />
+      <main id="main">
+        <section className={styles.hero} aria-labelledby="hero-title">
+          <div className={styles.heroCopy}>
+            <Badge tone="neutral" size="md" pill>No install. No ads. Free.</Badge>
+            <h1 id="hero-title" className={styles.display}>Push-ups, counted by your camera.</h1>
+            <p className={styles.lead}>Prop your phone up and start moving. Pushup Arena counts each clean rep on your device and checks your form as you go.</p>
+            <div className={styles.cta}>
+              <Link className={styles.btnPrimary} href="/signup">Start Free<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
+              <a className={styles.btnSecondary} href="#how">See How It Works</a>
+            </div>
+            <ul className={styles.facts}>{FACTS.map(([Icon, text]) => <li key={text}><Icon size={16} strokeWidth={1.75} aria-hidden="true" />{text}</li>)}</ul>
           </div>
-          <div className="frame"><HeroFrame /></div>
-        </div>
-      </section>
+          <div className={styles.stage} aria-hidden="false">
+            <div className={styles.phone}><HeroFrame /></div>
+          </div>
+        </section>
 
-      <section className="sec" id="why"><div className="wrap why">
-        <div><h2>فقط تکرار درست شمرده می‌شود</h2><p className="sub">شمارنده، فرم بدن را هم می‌سنجد؛ برای همین عددی که می‌بینی واقعاً پوش‌آپ کامل است.</p></div>
-        <ul className="rows">{WHY.map(([I, t, d]) => <li key={t}><span className="ic"><I size={22} aria-hidden /></span><div><h3>{t}</h3><p>{d}</p></div></li>)}</ul>
-      </div></section>
+        <section className={`page ${styles.stats}`} aria-label="Pushup Arena in numbers">
+          <dl className={styles.statGrid}>
+            {STATS.map(([n, l]) => <div key={l} className={styles.stat}><dt className="sr-only">{l}</dt><dd className={styles.statNum}>{n}</dd><dd className={styles.statLabel}>{l}</dd></div>)}
+          </dl>
+        </section>
 
-      <section className="sec setup" id="setup"><div className="wrap">
-        <div className="head"><h2>قبل از اولین تکرار، سه چیز را بچین</h2><p className="sub">بیشتر خطاها از جای گوشی و حالت دست‌ها می‌آید، نه از خود حرکت.</p></div>
-        <ol className="steps">{STEPS.map(([fig, t, d]) => <li key={t}><div><div className="num" /><h3>{t}</h3><p>{d}</p></div><div className="fig">{fig}</div></li>)}</ol>
-      </div></section>
+        <section className={`page ${styles.section}`} id="features" aria-labelledby="features-title">
+          <header className={styles.head}>
+            <h2 id="features-title" className={styles.h2}>Only Clean Reps Make The Board</h2>
+            <p className={styles.sub}>The counter measures your form as well as your reps, so the number you see is a number you earned.</p>
+          </header>
+          <ul className={styles.cards}>
+            {FEATURES.map(([Icon, title, text]) => (
+              <li key={title} className={styles.card}>
+                <span className={styles.icon}><Icon size={16} strokeWidth={1.75} aria-hidden="true" /></span>
+                <h3 className={styles.cardTitle}>{title}</h3>
+                <p className={styles.cardText}>{text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="sec" id="faq"><div className="wrap faq-wrap">
-        <div><h2>سؤال‌های رایج</h2></div>
-        <div className="faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}<ChevronDown size={20} aria-hidden /></summary><p>{a}</p></details>)}</div>
-      </div></section>
+        <section className={`page ${styles.section}`} id="how" aria-labelledby="how-title">
+          <header className={styles.head}>
+            <h2 id="how-title" className={styles.h2}>Three Things Before Your First Rep</h2>
+            <p className={styles.sub}>Most miscounts come from where the phone sits and how your hands are placed, not from the push-up itself.</p>
+          </header>
+          <ol className={styles.steps}>
+            {STEPS.map(([fig, title, text], i) => (
+              <li key={title} className={styles.card}>
+                <div className={styles.fig}>{fig}</div>
+                <span className={styles.caption}>Step {i + 1}</span>
+                <h3 className={styles.cardTitle}>{title}</h3>
+                <p className={styles.cardText}>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-      <section className="on-mat final"><div className="wrap">
-        <div><h2>امروز اولین عدد را ثبت کن</h2><p>ثبت‌نام با شماره موبایل، کمتر از یک دقیقه.</p></div>
-        <Link className="btn tape" href="/signup">ساخت حساب رایگان</Link>
-      </div></section>
+        <section className={`page ${styles.section} ${styles.split}`} id="boards" aria-labelledby="boards-title">
+          <header className={styles.head}>
+            <h2 id="boards-title" className={styles.h2}>Race Your Friends</h2>
+            <p className={styles.sub}>Every finished session adds to three boards: today, this week and all time. Days reset at midnight and weeks start on Saturday.</p>
+            <Link className={styles.btnSecondary} href="/signup">Join The Board</Link>
+          </header>
+          <BoardPreview />
+        </section>
 
-      <footer className="foot"><div className="wrap">
-        <div className="cols">
-          <div><Logo /><p>شمارش پوش‌آپ با دوربین گوشی، همراه با بررسی لحظه‌ای فرم بدن.</p></div>
-          <div><h4>صفحه‌ها</h4><ul><li><a href="#why">ویژگی‌ها</a></li><li><a href="#setup">راهنمای شروع</a></li><li><a href="#faq">سؤال‌های رایج</a></li></ul></div>
-          <div><h4>حساب</h4><ul><li><Link href="/signup">ثبت‌نام</Link></li><li><Link href="/login">ورود</Link></li></ul></div>
-        </div>
-        <div className="copy">© ۱۴۰۵ پوش‌آپ آرنا</div>
-      </div></footer>
-    </div>
+        <section className={`page ${styles.section} ${styles.split}`} id="faq" aria-labelledby="faq-title">
+          <header className={styles.head}>
+            <h2 id="faq-title" className={styles.h2}>Good Questions</h2>
+            <p className={styles.sub}>Short answers about privacy, counting and setup.</p>
+          </header>
+          <Faq />
+        </section>
+
+        <section className={`page ${styles.ctaWrap}`} aria-labelledby="cta-title">
+          <div className={styles.cta2}>
+            <h2 id="cta-title" className={styles.h2}>Start With One Push-Up</h2>
+            <p className={styles.sub}>Create a free account with your mobile number in under a minute.</p>
+            <Link className={styles.btnPrimary} href="/signup">Create Free Account<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
+          </div>
+        </section>
+      </main>
+      <SiteEnd />
+    </>
   );
 }
