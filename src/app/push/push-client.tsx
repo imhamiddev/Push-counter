@@ -11,17 +11,17 @@ const WASM = "/mediapipe/wasm"; // self-hosted, see scripts/prepare-assets.mjs
 const MODEL = "/models/pose_landmarker_full.task"; // self-hosted
 type Tone = "ok" | "warn" | "bad";
 const HINT: Record<Feedback, [Tone, string]> = {
-  "no-body": ["bad", "کل بدنت دیده نمی‌شود؛ کمی عقب‌تر برو"],
-  "get-ready": ["warn", "حالت پلانک بگیر و چند لحظه ثابت بمان"],
+  "no-body": ["bad", "شانه‌ها و دست‌هایت دیده نمی‌شود؛ کمی عقب‌تر برو"],
+  "get-ready": ["warn", "دست‌ها را صاف کن تا شمارش شروع شود"],
   "bad-form": ["bad", "بدنت را صاف نگه دار؛ کمر نیفتد، باسن بالا نرود"],
   active: ["ok", "عالی؛ ادامه بده"],
-  shallow: ["warn", "پایین‌تر برو؛ آرنج‌ها باید زیر ۱۰۰ درجه بروند"],
+  shallow: ["warn", "پایین‌تر برو؛ آرنج‌ها را بیشتر خم کن"],
   "too-fast": ["warn", "آهسته‌تر؛ حرکت را کنترل‌شده انجام بده"],
 };
 const ICON = { ok: CircleCheck, warn: TriangleAlert, bad: OctagonAlert } as const;
-const CHECKS = ["نور اتاق کافی باشد و پشت سرت نور شدید نباشد.", "پلانک را چند لحظه ثابت نگه دار تا شمارش شروع شود.", "اگر خط‌های بدن قرمز شد، فرم بدنت را اصلاح کن."];
-const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
-const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+const CHECKS = ["نور اتاق کافی باشد و پشت سرت نور شدید نباشد.", "قبل از اولین تکرار، دست‌ها را یک لحظه کامل صاف کن.", "اگر خط‌ها قرمز شد یعنی شانه‌ها یا دست‌ها دیده نمی‌شوند؛ کمی عقب‌تر برو."];
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
+const JOINTS = [0, 11, 12, 13, 14, 15, 16];
 type Phase = "idle" | "loading" | "counting" | "saving" | "done";
 type LM = { x: number; y: number };
 
@@ -128,11 +128,11 @@ export default function PushClient() {
       {!showLive && (
         <main className="guide">
           <div className="top"><Link className="back" href="/home"><ChevronRight size={18} aria-hidden />بازگشت</Link></div>
-          <div><h1>قبل از شروع، گوشی و بدنت را بچین</h1><p className="sub">با این سه کار، دوربین کل بدنت را می‌بیند و تکرارهایت درست شمرده می‌شوند.</p></div>
+          <div><h1>قبل از شروع، گوشی و بدنت را بچین</h1><p className="sub">با این سه کار، دوربین دست‌ها و شانه‌هایت را می‌بیند و تکرارهایت شمرده می‌شوند.</p></div>
           <ol className="gsteps">
-            <li><div className="fig"><PhoneSetupFig /></div><div><h3>گوشی را روی زمین بگذار</h3><p>عمودی و روبه‌روی سرت، حدود یک و نیم تا دو متر دورتر؛ از دست‌ها تا پاها باید در تصویر باشد.</p></div></li>
+            <li><div className="fig"><PhoneSetupFig /></div><div><h3>گوشی را روی زمین بگذار</h3><p>روبه‌روی سرت، حدود یک متر دورتر؛ سر، شانه‌ها و دست‌هایت باید در تصویر باشند (دیده شدن پاها لازم نیست).</p></div></li>
             <li><div className="fig"><HandsFig /></div><div><h3>دست‌ها را زیر شانه‌ها بگذار</h3><p>کف دست‌ها هم‌عرض شانه روی زمین، انگشت‌ها رو به جلو و مچ‌ها زیر شانه‌ها.</p></div></li>
-            <li><div className="fig"><BodyLineFig /></div><div><h3>بدن را صاف نگه دار</h3><p>از سر تا پاشنه یک خط صاف؛ کمر نیفتد و باسن بالا نرود. آرنج‌ها را تا زیر ۱۰۰ درجه خم کن.</p></div></li>
+            <li><div className="fig"><BodyLineFig /></div><div><h3>کامل پایین برو و کامل بالا بیا</h3><p>در هر تکرار آرنج‌ها را خوب خم کن و در بالا دست‌ها را کامل صاف کن.</p></div></li>
           </ol>
           <ul className="checks">{CHECKS.map((c) => <li key={c}><Check size={16} strokeWidth={3} aria-hidden />{c}</li>)}</ul>
           {error && <p className="danger" role="alert">{error}</p>}
