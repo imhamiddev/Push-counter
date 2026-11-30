@@ -31,7 +31,7 @@ function draw(cv: HTMLCanvasElement, v: HTMLVideoElement, pts: LM[] | undefined,
   const g = cv.getContext("2d")!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
   if (!pts || !v.videoWidth) return;
-  const s = Math.max(cw / v.videoWidth, ch / v.videoHeight);
+  const s = Math.min(cw / v.videoWidth, ch / v.videoHeight); // contain: show the whole frame, no crop
   const ox = (cw - v.videoWidth * s) / 2, oy = (ch - v.videoHeight * s) / 2;
   const P = (i: number) => [cw - (ox + pts[i].x * v.videoWidth * s), oy + pts[i].y * v.videoHeight * s]; // mirrored like the video
   const col = ok ? "#2EE59D" : "#FF5A4D";
@@ -62,8 +62,11 @@ export default function PushClient() {
   async function start() {
     setError(""); setPhase("loading");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       const v = video.current!;
+      const track = stream.getVideoTracks()[0];
+      const zoomCap = (track?.getCapabilities?.() as { zoom?: { min: number } } | undefined)?.zoom;
+      if (zoomCap) await track.applyConstraints({ advanced: [{ zoom: zoomCap.min } as MediaTrackConstraintSet] }).catch(() => null); // widest view
       v.srcObject = stream;
       await v.play();
       const lock = await (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): void }> } }).wakeLock?.request("screen").catch(() => null);
