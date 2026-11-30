@@ -1,20 +1,21 @@
-# پوش‌آپ آرنا
+# Pushup Arena
 
-وب‌سایت رقابت پوش‌آپ: ثبت‌نام با شماره موبایل، شمارش خودکار با دوربین (MediaPipe، همه‌چیز در مرورگر)، جدول رتبه‌بندی روزانه، هفتگی و کلی.
+Push-up competition site: sign up with a mobile number, count reps automatically with your camera (MediaPipe, fully in the browser), and climb daily, weekly and all-time leaderboards.
 
-Next.js 15، Neon Postgres، طراحی با [Arc](https://uiarc.dev).
+Next.js 15, Neon Postgres, designed with the [Arc](https://uiarc.dev) design system (see `DESIGN.md`).
 
-## راه‌اندازی محلی
-1. `npm install` (فایل‌های WASM و مدل را خودکار آماده می‌کند)
-2. اجزای Arc را یک بار نصب و کامیت کن:
-   `npx shadcn@latest add @uiarc/button @uiarc/input @uiarc/password-field @uiarc/segmented-control @uiarc/hero-section`
-3. `.env.example` را به `.env.local` کپی و پر کن.
-4. `npm run migrate` و بعد `npm run dev`
+## Design system
+- Tokens live in `src/app/globals.css` and pin the Arc library foundation (`src/components/arc/foundation.css`) to the palette in `DESIGN.md`: Geist for headings, Inter for body, 4px spacing scale, 9/14/20/24 radii, card/hover elevation only.
+- Arc components in use: Button, Input, Password Field, Segmented Control, Avatar, Badge, Accordion, Animated Counter, Empty State, Skeleton, Site Header, Site Footer.
+- Add more with `npx shadcn@latest add @uiarc/<name>`.
 
-## دیپلوی روی Vercel
-- در Storage یک دیتابیس Neon وصل کن (`DATABASE_URL` خودکار ست می‌شود) و `AUTH_SECRET` را در Environment Variables بگذار.
-- اسکریپت `build` قبل از `next build` فایل `schema.sql` را روی دیتابیس اجرا می‌کند، پس هر دیپلوی جدول‌ها را می‌سازد یا به‌روز می‌کند. برای تغییر دیتابیس، دستور idempotent (مثل `IF NOT EXISTS` یا `ADD COLUMN IF NOT EXISTS`) به `schema.sql` اضافه کن.
-- نکته: Preview deployها هم به همان دیتابیسی وصل‌اند که برای آن محیط تنظیم کرده‌ای. اگر نمی‌خواهی Preview روی دیتابیس اصلی migrate کند، برای Preview یک branch جدا در Neon بساز.
+## Local setup
+1. `npm install` (prepares the WASM files; put `pose_landmarker_full.task` in `public/models/`)
+2. Copy `.env.example` to `.env.local` and fill it in.
+3. `npm run migrate`, then `npm run dev`
 
-## تست
-`npm test` منطق شمارش را با لندمارک ساختگی تست می‌کند.
+## Deploy on Vercel
+Attach a Neon database (`DATABASE_URL`) and set `AUTH_SECRET`. `npm run build` applies `schema.sql` first.
+
+## Tests
+`npm test` covers the counting logic with fake landmarks.
