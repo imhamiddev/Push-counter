@@ -1,0 +1,21 @@
+@import "tailwindcss";
+html, body { margin: 0; min-height: 100%; }
+body { font-family: var(--font-fa), var(--font-inter), system-ui, sans-serif; background: var(--background); color: var(--foreground); -webkit-font-smoothing: antialiased; }
+.shell { min-height: 100svh; display: grid; place-items: center; padding: 24px; }
+.card { width: min(100%, 400px); display: flex; flex-direction: column; gap: 16px; }
+.card h1, .page h1 { margin: 0; font-size: 28px; font-weight: 500; }
+.muted { color: var(--text-secondary); margin: 0; font-size: 14px; line-height: 1.8; }
+.danger { color: var(--danger); margin: 0; font-size: 14px; }
+.link { color: var(--foreground); text-decoration: underline; text-underline-offset: 4px; }
+.page { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 28px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.title { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 18px; font-weight: 500; }
+.board { list-style: none; margin: 16px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
+.board li { display: flex; align-items: center; gap: 12px; padding: 14px 4px; border-bottom: 1px solid var(--border); }
+.board li[data-me] { color: var(--accent); }
+.rank { width: 28px; color: var(--text-secondary); }
+.name { flex: 1; }
+.stage { position: relative; aspect-ratio: 4 / 3; border-radius: 20px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; }
+.stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.count { font-size: 96px; line-height: 1; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
+.stat { font-size: 40px; font-weight: 500; font-variant-numeric: tabular-nums; }
