@@ -1,97 +1,79 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Bone, Camera, Check, ChevronDown, Lock, Smartphone, Trophy, TriangleAlert, type LucideIcon } from "lucide-react";
 import { getUser } from "@/lib/auth";
-import { BodyLineFig, HeroPhone } from "./figures";
+import { BodyLineFig, HandsFig, HeroFrame, PhoneSetupFig } from "./figures";
+import { Logo } from "./logo";
 import "./landing.css";
 
-const FEATURES = [
-  ["📷", "شمارش خودکار با دوربین", "گوشی را روبه‌رویت بگذار؛ هر تکرار کامل خودکار شمرده می‌شود، بدون دست‌زدن به صفحه."],
-  ["🦴", "اسکلت بدن روی تصویر", "مفصل‌های شانه، آرنج، مچ، کمر و پا زنده روی دوربین کشیده می‌شوند تا ببینی سیستم چه می‌بیند."],
-  ["⚠️", "اشتباه را همان لحظه می‌گوید", "کمر افتاده، پایین نرفتن کامل یا حرکت خیلی سریع؟ بلافاصله پیام می‌گیری و آن تکرار شمرده نمی‌شود."],
-  ["🏆", "جدول رتبه‌بندی", "رقابت روزانه، هفتگی و کلی با دوستانت. فقط تکرارهای با فرم درست حساب می‌شوند."],
-  ["🔒", "حریم خصوصی کامل", "پردازش تصویر کاملاً داخل مرورگر انجام می‌شود. هیچ ویدیویی ارسال یا ذخیره نمی‌شود."],
-  ["⚡", "بدون نصب، رایگان", "فقط یک مرورگر و یک گوشی. ثبت‌نام با شماره موبایل و شروع تمرین در چند ثانیه."],
+const FACTS: [LucideIcon, string][] = [[Smartphone, "فقط مرورگر گوشی"], [Lock, "ویدیو ارسال نمی‌شود"], [Check, "رایگان"]];
+const WHY: [LucideIcon, string, string][] = [
+  [Camera, "دوربین می‌شمارد", "گوشی را روبه‌رویت بگذار و پوش‌آپ بزن. نیازی نیست به صفحه دست بزنی."],
+  [Bone, "اسکلت روی تصویر", "شانه، آرنج، مچ، کمر و پا روی تصویر خط می‌خورند تا ببینی دوربین دقیقاً چه چیزی را می‌بیند."],
+  [TriangleAlert, "اشتباه همان لحظه اعلام می‌شود", "کمر افتاده، پایین نرفتن کامل یا حرکت خیلی سریع پیام می‌گیرد و آن تکرار شمرده نمی‌شود."],
+  [Trophy, "جدول روزانه، هفتگی و کلی", "با دوستانت رقابت کن. فقط تکرارهای درست در جدول می‌نشینند."],
+  [Lock, "تصویر از گوشی بیرون نمی‌رود", "پردازش داخل مرورگر انجام می‌شود و فقط تعداد تکرارها ذخیره می‌شود."],
 ];
-const STEPS = [
-  ["۱", "ثبت‌نام کن", "با شماره موبایل حساب بساز. کمتر از یک دقیقه طول می‌کشد."],
-  ["۲", "گوشی را بگذار", "گوشی را عمودی روی زمین، روبه‌روی سرت بگذار تا تمام بدن دیده شود."],
-  ["۳", "پوش‌آپ بزن", "حالت پلانک بگیر، شروع کن و شمارش و بازخورد لحظه‌ای را ببین."],
+const STEPS: [React.ReactNode, string, string][] = [
+  [<PhoneSetupFig key="a" />, "گوشی را روی زمین بگذار", "گوشی را عمودی و روبه‌روی سرت بگذار، حدود یک و نیم تا دو متر دورتر، تا از دست‌ها تا پاها در تصویر باشد."],
+  [<HandsFig key="b" />, "دست‌ها را زیر شانه‌ها بگذار", "کف دست‌ها روی زمین، هم‌عرض شانه و انگشت‌ها رو به جلو. مچ‌ها دقیقاً زیر شانه‌ها باشند."],
+  [<BodyLineFig key="c" />, "بدن را صاف نگه دار", "از سر تا پاشنه یک خط صاف بساز. آرنج‌ها را تا زیر ۱۰۰ درجه خم کن و کامل صاف کن."],
 ];
-const FAQ = [
-  ["دوربین چه چیزی را می‌بیند و آیا ویدیو ذخیره می‌شود؟", "پردازش کاملاً روی گوشی خودت انجام می‌شود. هیچ تصویر یا ویدیویی به سرور ارسال یا ذخیره نمی‌شود؛ فقط تعداد تکرارها ثبت می‌شود."],
-  ["گوشی را کجا و چطور بگذارم؟", "گوشی را عمودی، روی زمین و تکیه‌داده به دیوار یا یک بطری، حدود ۱٫۵ تا ۲ متر جلوی سرت بگذار. باید از دست‌ها تا پاها در تصویر باشد."],
-  ["چه تکراری شمرده می‌شود؟", "بدنت صاف باشد، هر دو آرنج به‌اندازه کافی خم شوند و بعد کامل صاف شوند. تکرار نیمه‌کاره یا خیلی سریع شمرده نمی‌شود."],
-  ["روی کدام مرورگرها کار می‌کند؟", "روی نسخه‌های جدید کروم، سافاری و فایرفاکس گوشی. فقط باید اجازه استفاده از دوربین را بدهی."],
+const FAQ: [string, string][] = [
+  ["آیا ویدیوی من ذخیره می‌شود؟", "نه. تصویر فقط روی گوشی خودت پردازش می‌شود و جایی ارسال نمی‌شود. فقط تعداد تکرارها و زمان تمرین ثبت می‌شود."],
+  ["چه تکراری شمرده می‌شود؟", "تکراری که بدنت صاف باشد، هر دو آرنج به‌اندازه کافی خم شوند و بعد کامل صاف شوند. تکرار نیمه‌کاره یا خیلی سریع شمرده نمی‌شود."],
+  ["گوشی را کجا بگذارم؟", "عمودی روی زمین، تکیه‌داده به دیوار یا یک بطری، روبه‌روی سرت. هرچه کل بدن بهتر دیده شود، شمارش دقیق‌تر است."],
+  ["روی کدام مرورگرها کار می‌کند؟", "روی نسخه‌های جدید کروم، سافاری و فایرفاکس گوشی. فقط باید اجازه‌ی استفاده از دوربین را بدهی."],
 ];
 
 export default async function Landing() {
   if (await getUser()) redirect("/home");
   return (
     <div className="lp">
-      <header className="nav"><div className="wrap">
-        <Link href="/" className="logo"><i>↑</i>پوش‌آپ آرنا</Link>
-        <nav><a href="#features">امکانات</a><a href="#how">نحوه کار</a><a href="#guide">راهنما</a><a href="#faq">سؤالات</a></nav>
-        <div className="act"><Link className="btn sm sec" href="/login">ورود</Link><Link className="btn sm pri" href="/signup">شروع رایگان</Link></div>
-      </div></header>
-
-      <section className="hero"><div className="wrap">
-        <div>
-          <span className="pill"><b />شمارش هوشمند با هوش مصنوعی</span>
-          <h1>هر روز، <em>یک پوش‌آپ</em> بیشتر</h1>
-          <p className="lead">دوربین گوشی‌ات را روشن کن؛ پوش‌آپ‌هایت خودکار شمرده می‌شوند، فرم بدنت لحظه‌به‌لحظه بررسی می‌شود و در جدول رتبه‌بندی با بقیه رقابت می‌کنی.</p>
-          <div className="cta"><Link className="btn pri" href="/signup">همین حالا شروع کن</Link><a className="btn sec" href="#how">چطور کار می‌کند؟</a></div>
-          <div className="trust"><span>رایگان</span><span>بدون نصب</span><span>ویدیو ذخیره نمی‌شود</span></div>
+      <section className="on-mat hero">
+        <div className="wrap">
+          <header className="nav" style={{ gridColumn: "1 / -1" }}>
+            <Logo />
+            <nav aria-label="بخش‌ها"><a href="#why">ویژگی‌ها</a><a href="#setup">راهنمای شروع</a><a href="#faq">سؤال‌ها</a></nav>
+            <div className="act"><Link className="btn sm line-light" href="/login">ورود</Link><Link className="btn sm tape" href="/signup">ثبت‌نام</Link></div>
+          </header>
+          <div>
+            <h1>هر روز یک پوش‌آپ بیشتر</h1>
+            <p className="lead">دوربین گوشی را روبه‌رویت بگذار و پوش‌آپ بزن. تکرارهای درست شمرده می‌شوند و اگر فرم بدنت خراب شد، همان لحظه می‌فهمی.</p>
+            <div className="cta"><Link className="btn tape" href="/signup">شروع رایگان</Link><a className="btn line-light" href="#setup">گوشی را چطور بگذارم؟</a></div>
+            <ul className="facts">{FACTS.map(([I, t]) => <li key={t}><I size={18} aria-hidden />{t}</li>)}</ul>
+          </div>
+          <div className="frame"><HeroFrame /></div>
         </div>
-        <div className="phone"><HeroPhone /></div>
+      </section>
+
+      <section className="sec" id="why"><div className="wrap why">
+        <div><h2>فقط تکرار درست شمرده می‌شود</h2><p className="sub">شمارنده، فرم بدن را هم می‌سنجد؛ برای همین عددی که می‌بینی واقعاً پوش‌آپ کامل است.</p></div>
+        <ul className="rows">{WHY.map(([I, t, d]) => <li key={t}><span className="ic"><I size={22} aria-hidden /></span><div><h3>{t}</h3><p>{d}</p></div></li>)}</ul>
       </div></section>
 
-      <section className="stats"><div className="wrap">
-        <div><b>۳۳</b><span>نقطه کلیدی بدن</span></div><div><b>۱۵ fps</b><span>تحلیل لحظه‌ای</span></div>
-        <div><b>۰</b><span>ویدیوی ذخیره‌شده</span></div><div><b>۱۰۰٪</b><span>رایگان</span></div>
+      <section className="sec setup" id="setup"><div className="wrap">
+        <div className="head"><h2>قبل از اولین تکرار، سه چیز را بچین</h2><p className="sub">بیشتر خطاها از جای گوشی و حالت دست‌ها می‌آید، نه از خود حرکت.</p></div>
+        <ol className="steps">{STEPS.map(([fig, t, d]) => <li key={t}><div><div className="num" /><h3>{t}</h3><p>{d}</p></div><div className="fig">{fig}</div></li>)}</ol>
       </div></section>
 
-      <section className="sec" id="features"><div className="wrap">
-        <div className="head"><small>امکانات</small><h2>هرچه برای تمرین جدی لازم داری</h2><p>از شمارش دقیق تا اصلاح فرم و رقابت، همه در یک صفحه.</p></div>
-        <div className="grid3">{FEATURES.map(([ic, t, d]) => <div className="feat" key={t}><div className="ic">{ic}</div><h3>{t}</h3><p>{d}</p></div>)}</div>
+      <section className="sec" id="faq"><div className="wrap faq-wrap">
+        <div><h2>سؤال‌های رایج</h2></div>
+        <div className="faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}<ChevronDown size={20} aria-hidden /></summary><p>{a}</p></details>)}</div>
       </div></section>
 
-      <section className="sec alt" id="how"><div className="wrap">
-        <div className="head"><small>نحوه کار</small><h2>در سه قدم شروع کن</h2></div>
-        <div className="grid3">{STEPS.map(([n, t, d]) => <div className="step" key={n}><div className="n">{n}</div><h3>{t}</h3><p>{d}</p></div>)}</div>
-      </div></section>
-
-      <section className="sec" id="guide"><div className="wrap tips">
-        <div>
-          <small style={{ color: "var(--lime)", fontWeight: 700, fontSize: 13 }}>راهنمای فرم درست</small>
-          <h2>فرم درست، تکرار معتبر</h2>
-          <ul>
-            <li>دست‌ها هم‌عرض شانه و مچ‌ها دقیقاً زیر شانه‌ها.</li>
-            <li>بدن یک خط صاف از سر تا پاشنه؛ کمر نیفتد و باسن بالا نرود.</li>
-            <li>آرنج‌ها را تا زیر ۱۰۰ درجه خم کن و بعد کامل صاف کن.</li>
-            <li>حرکت کنترل‌شده باشد؛ تکرارهای خیلی سریع شمرده نمی‌شوند.</li>
-          </ul>
-        </div>
-        <div className="feat" style={{ padding: 20 }}><BodyLineFig /></div>
-      </div></section>
-
-      <section className="sec alt" id="faq"><div className="wrap">
-        <div className="head"><small>سؤالات متداول</small><h2>جواب سؤال‌هایت</h2></div>
-        <div className="faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
-      </div></section>
-
-      <section className="final sec" style={{ paddingBottom: 0 }}><div className="box">
-        <h2>آماده‌ای رکورد بزنی؟</h2><p>حساب بساز و اولین پوش‌آپ‌هایت را همین امروز ثبت کن.</p>
-        <Link className="btn pri" href="/signup">ساخت حساب رایگان</Link>
+      <section className="on-mat final"><div className="wrap">
+        <div><h2>امروز اولین عدد را ثبت کن</h2><p>ثبت‌نام با شماره موبایل، کمتر از یک دقیقه.</p></div>
+        <Link className="btn tape" href="/signup">ساخت حساب رایگان</Link>
       </div></section>
 
       <footer className="foot"><div className="wrap">
         <div className="cols">
-          <div><div className="logo"><i>↑</i>پوش‌آپ آرنا</div><p>رقابت پوش‌آپ با شمارش خودکار و بررسی فرم بدن، مستقیم در مرورگر گوشی تو.</p></div>
-          <div><h4>محصول</h4><ul><li><a href="#features">امکانات</a></li><li><a href="#how">نحوه کار</a></li><li><a href="#guide">راهنمای فرم</a></li></ul></div>
+          <div><Logo /><p>شمارش پوش‌آپ با دوربین گوشی، همراه با بررسی لحظه‌ای فرم بدن.</p></div>
+          <div><h4>صفحه‌ها</h4><ul><li><a href="#why">ویژگی‌ها</a></li><li><a href="#setup">راهنمای شروع</a></li><li><a href="#faq">سؤال‌های رایج</a></li></ul></div>
           <div><h4>حساب</h4><ul><li><Link href="/signup">ثبت‌نام</Link></li><li><Link href="/login">ورود</Link></li></ul></div>
-          <div><h4>پشتیبانی</h4><ul><li><a href="#faq">سؤالات متداول</a></li></ul></div>
         </div>
-        <div className="copy"><span>© ۱۴۰۵ پوش‌آپ آرنا. همه حقوق محفوظ است.</span><span>ساخته‌شده برای آدم‌هایی که تمرین را جدی می‌گیرند</span></div>
+        <div className="copy">© ۱۴۰۵ پوش‌آپ آرنا</div>
       </div></footer>
     </div>
   );

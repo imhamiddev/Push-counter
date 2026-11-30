@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
 import { PasswordField } from "@/components/arc/password-field/password-field";
+import { Logo } from "./logo";
 
 type Err = { error?: string; field?: string };
 
@@ -28,7 +29,9 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <main className="shell">
-      <form className="card" onSubmit={submit} noValidate>
+      <aside className="aside on-mat"><Logo /><div><h2>پوش‌آپ بزن، دوربین می‌شمارد</h2><p>تکرارهای درست در جدول رتبه‌بندی ثبت می‌شوند و ویدیو از گوشی‌ات بیرون نمی‌رود.</p></div><span /></aside>
+      <div className="formside"><form className="card" onSubmit={submit} noValidate>
+        <span className="mobile-logo"><Logo /></span>
         <h1>{signup ? "ساخت حساب" : "ورود"}</h1>
         {signup && <Input label="نام" name="firstName" autoComplete="given-name" error={on("firstName")} />}
         {signup && <Input label="نام خانوادگی" name="lastName" autoComplete="family-name" error={on("lastName")} />}
@@ -40,7 +43,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {signup ? "حساب داری؟ " : "حساب نداری؟ "}
           <Link className="link" href={signup ? "/login" : "/signup"}>{signup ? "ورود" : "ثبت‌نام"}</Link>
         </p>
-      </form>
+      </form></div>
     </main>
   );
 }

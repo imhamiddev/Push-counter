@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@/components/arc/button/button";
 import { PushupCounter, type Feedback } from "@/lib/pushup-counter";
+import { ChevronRight, CircleCheck, OctagonAlert, Play, Ruler, Square, Trophy, TriangleAlert, Check } from "lucide-react";
 import { BodyLineFig, HandsFig, PhoneSetupFig } from "../figures";
 import "./push.css";
 
@@ -18,6 +18,8 @@ const HINT: Record<Feedback, [Tone, string]> = {
   shallow: ["warn", "پایین‌تر برو؛ آرنج‌ها باید زیر ۱۰۰ درجه بروند"],
   "too-fast": ["warn", "آهسته‌تر؛ حرکت را کنترل‌شده انجام بده"],
 };
+const ICON = { ok: CircleCheck, warn: TriangleAlert, bad: OctagonAlert } as const;
+const CHECKS = ["نور اتاق کافی باشد و پشت سرت نور شدید نباشد.", "پلانک را چند لحظه ثابت نگه دار تا شمارش شروع شود.", "اگر خط‌های بدن قرمز شد، فرم بدنت را اصلاح کن."];
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 type Phase = "idle" | "loading" | "counting" | "saving" | "done";
@@ -32,7 +34,7 @@ function draw(cv: HTMLCanvasElement, v: HTMLVideoElement, pts: LM[] | undefined,
   const s = Math.max(cw / v.videoWidth, ch / v.videoHeight);
   const ox = (cw - v.videoWidth * s) / 2, oy = (ch - v.videoHeight * s) / 2;
   const P = (i: number) => [cw - (ox + pts[i].x * v.videoWidth * s), oy + pts[i].y * v.videoHeight * s]; // mirrored like the video
-  const col = ok ? "#b6f542" : "#ff5a4d";
+  const col = ok ? "#2EE59D" : "#FF5A4D";
   g.lineCap = "round"; g.lineWidth = 5; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 12;
   for (const [a, b] of BONES) { const [x1, y1] = P(a), [x2, y2] = P(b); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
   g.shadowBlur = 0;
@@ -110,9 +112,9 @@ export default function PushClient() {
   const fa = (n: number) => n.toLocaleString("fa-IR");
   if (phase === "done") return (
     <main className="done"><div className="box">
-      <div className="big">{fa(count)}</div><h1>پوش‌آپ ثبت شد 💪</h1>
+      <Trophy size={44} aria-hidden /><div className="big">{fa(count)}</div><h1>پوش‌آپ ثبت شد</h1>
       <p className="muted">نتیجه‌ات به جدول رتبه‌بندی اضافه شد.</p>
-      <Button size="lg" onClick={() => router.replace("/home")}>بازگشت به خانه</Button>
+      <button className="btn tape" onClick={() => router.replace("/home")}>بازگشت به خانه</button>
     </div></main>
   );
 
@@ -122,16 +124,16 @@ export default function PushClient() {
     <>
       {!showLive && (
         <main className="guide">
-          <div className="top"><h1>قبل از شروع</h1><Link className="link" href="/home">بازگشت</Link></div>
-          <p className="sub">این سه نکته را رعایت کن تا دوربین بدنت را کامل ببیند و تکرارهایت درست شمرده شوند.</p>
-          <div className="cards">
-            <div className="gcard"><div className="fig"><PhoneSetupFig /></div><h3><b>۱</b>گوشی را بگذار</h3><p>گوشی را عمودی روی زمین، روبه‌روی سرت و حدود ۱٫۵ تا ۲ متر دورتر بگذار تا از دست‌ها تا پاها دیده شوی.</p></div>
-            <div className="gcard"><div className="fig"><HandsFig /></div><h3><b>۲</b>دست‌ها</h3><p>کف دست‌ها روی زمین، هم‌عرض شانه، انگشت‌ها رو‌به‌جلو و مچ‌ها زیر شانه‌ها.</p></div>
-            <div className="gcard"><div className="fig"><BodyLineFig /></div><h3><b>۳</b>بدن صاف</h3><p>سر تا پاشنه یک خط صاف باشد. آرنج‌ها را تا زیر ۱۰۰ درجه خم کن و کامل صاف کن.</p></div>
-          </div>
-          <ul className="checks"><li>نور اتاق کافی باشد و پشت‌سرت نور شدید نباشد.</li><li>پلانک را چند لحظه ثابت نگه دار تا شمارش شروع شود.</li><li>اگر خط‌های بدنت قرمز شد، فرم بدنت را اصلاح کن.</li></ul>
+          <div className="top"><Link className="back" href="/home"><ChevronRight size={18} aria-hidden />بازگشت</Link></div>
+          <div><h1>قبل از شروع، گوشی و بدنت را بچین</h1><p className="sub">با این سه کار، دوربین کل بدنت را می‌بیند و تکرارهایت درست شمرده می‌شوند.</p></div>
+          <ol className="gsteps">
+            <li><div className="fig"><PhoneSetupFig /></div><div><h3>گوشی را روی زمین بگذار</h3><p>عمودی و روبه‌روی سرت، حدود یک و نیم تا دو متر دورتر؛ از دست‌ها تا پاها باید در تصویر باشد.</p></div></li>
+            <li><div className="fig"><HandsFig /></div><div><h3>دست‌ها را زیر شانه‌ها بگذار</h3><p>کف دست‌ها هم‌عرض شانه روی زمین، انگشت‌ها رو به جلو و مچ‌ها زیر شانه‌ها.</p></div></li>
+            <li><div className="fig"><BodyLineFig /></div><div><h3>بدن را صاف نگه دار</h3><p>از سر تا پاشنه یک خط صاف؛ کمر نیفتد و باسن بالا نرود. آرنج‌ها را تا زیر ۱۰۰ درجه خم کن.</p></div></li>
+          </ol>
+          <ul className="checks">{CHECKS.map((c) => <li key={c}><Check size={16} strokeWidth={3} aria-hidden />{c}</li>)}</ul>
           {error && <p className="danger" role="alert">{error}</p>}
-          <div className="startbar"><Button size="lg" onClick={start}>فهمیدم، شروع کن</Button></div>
+          <div className="startbar"><button className="btn blue" onClick={start}><Play size={18} aria-hidden />فهمیدم، شروع کن</button></div>
         </main>
       )}
       <div className="live" style={{ display: showLive ? undefined : "none" }}>
@@ -140,12 +142,12 @@ export default function PushClient() {
           <canvas ref={canvas} />
           <div className="hud-top">
             <div className="hud-count" key={count} aria-live="polite">{fa(count)}</div>
-            <div className="hud-row"><span className="chip">آرنج {fa(elbow)}°</span></div>
-            <div className="banner" data-tone={tone} role="status">{text}</div>
-            {error && <div className="banner" data-tone="bad" role="alert">{error}</div>}
+            <span className="chip"><Ruler size={16} aria-hidden />زاویه آرنج {fa(elbow)}°</span>
+            <div className="banner" data-tone={tone} role="status">{(() => { const I = ICON[tone]; return <I size={22} aria-hidden />; })()}{text}</div>
+            {error && <div className="banner" data-tone="bad" role="alert"><OctagonAlert size={22} aria-hidden />{error}</div>}
           </div>
           {phase === "loading" && <div className="veil">در حال آماده‌سازی دوربین و مدل…</div>}
-          <div className="hud-bot"><Button size="lg" variant="danger" loading={phase === "saving" || phase === "loading"} onClick={finish}>پایان تمرین</Button></div>
+          <div className="hud-bot"><button className="btn tape" disabled={phase === "saving" || phase === "loading"} onClick={finish}><Square size={16} fill="currentColor" aria-hidden />پایان تمرین</button></div>
         </div>
       </div>
     </>

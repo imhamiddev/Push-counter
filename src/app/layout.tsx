@@ -10,11 +10,11 @@ export const metadata: Metadata = {
   description: "پوش‌آپ بزن، دوربین می‌شمارد و فرم بدنت را لحظه‌ای بررسی می‌کند. رقابت روزانه و هفتگی، رایگان و بدون نصب.",
   openGraph: { title: "پوش‌آپ آرنا", description: "شمارش هوشمند پوش‌آپ با دوربین گوشی", locale: "fa_IR", type: "website" },
 };
-export const viewport: Viewport = { themeColor: "#0b0d10", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#2340C8", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fa" dir="rtl" data-theme="dark" className={dana.variable}>
+    <html lang="fa" dir="rtl" className={dana.variable}>
       <body>{children}</body>
     </html>
   );

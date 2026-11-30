@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Chart } from "react-iconly";
+import { Trophy } from "lucide-react";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 
 type Row = { id: number; first_name: string; last_name: string; total: number };
@@ -17,7 +17,7 @@ export default function Leaderboard({ meId }: { meId: number }) {
 
   return (
     <section>
-      <h2 className="title"><Chart set="light" size={22} primaryColor="currentColor" /> جدول رتبه‌بندی</h2>
+      <h2 className="title"><Trophy size={22} aria-hidden /> جدول رتبه‌بندی</h2>
       <SegmentedControl label="بازه زمانی" fullWidth value={range} onValueChange={setRange}
         options={[{ value: "day", label: "امروز" }, { value: "week", label: "این هفته" }, { value: "all", label: "کل زمان" }]} />
       {rows === null ? <p className="muted">در حال بارگذاری</p> : rows.length === 0 ? (
