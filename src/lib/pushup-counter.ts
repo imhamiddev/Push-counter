@@ -19,6 +19,8 @@ function angle(a: Pt, b: Pt, c: Pt) {
 
 export class PushupCounter {
   count = 0;
+  elbow = 180; // smoothed elbow angle, for the live overlay
+  formOk = true; // body line straight right now, for the live overlay
   private phase: "up" | "down" = "up";
   private armed = false;
   private armedSince = 0;
@@ -48,10 +50,12 @@ export class PushupCounter {
     if (!this.seeded) { this.hi = h; this.lo = l; this.seeded = true; }
     else { this.hi += (h - this.hi) * 0.5; this.lo += (l - this.lo) * 0.5; }
 
+    this.elbow = Math.round((this.hi + this.lo) / 2);
     const sh = mid(w[11], w[12]), hp = mid(w[23], w[24]), an = mid(w[27], w[28]);
     const len = Math.hypot(sh.x - an.x, sh.y - an.y, sh.z - an.z) || 1;
     const formOk = angle(sh, hp, an) >= LINE_MIN && Math.abs(sh.y - an.y) / len < TILT_MAX;
 
+    this.formOk = formOk;
     if (!this.armed) {
       if (formOk && this.lo > UP) {
         this.armedSince ||= now;
