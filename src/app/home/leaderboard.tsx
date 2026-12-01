@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { num } from "@/lib/time";
 import styles from "./home.module.css";
 
-type Row = { id: number; first_name: string; last_name: string; total: number };
+type Row = { id: number; name: string; total: number };
 const RANGES = [{ value: "day", label: "Today" }, { value: "week", label: "This Week" }, { value: "all", label: "All Time" }];
 
 export default function Leaderboard({ meId }: { meId: number }) {
@@ -42,7 +42,7 @@ export default function Leaderboard({ meId }: { meId: number }) {
       ) : (
         <ol className={styles.rows}>
           {rows.map((r, i) => {
-            const me = r.id === meId, name = `${r.first_name} ${r.last_name}`;
+            const me = r.id === meId, name = r.name;
             return (
               <li key={r.id} className={styles.row} data-me={me ? "" : undefined}>
                 <span className={styles.rank}>{i + 1}</span>

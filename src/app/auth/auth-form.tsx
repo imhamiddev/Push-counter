@@ -57,12 +57,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <p className={styles.sub}>{c.sub}</p>
           </header>
           <div className={styles.fields}>
-            {signup && (
-              <div className={styles.pair}>
-                <Input label="First name" name="firstName" autoComplete="given-name" error={on("firstName")} />
-                <Input label="Last name" name="lastName" autoComplete="family-name" error={on("lastName")} />
-              </div>
-            )}
+            {signup && <Input label="Name" name="name" autoComplete="name" lang="en" placeholder="Alex" description={on("name") ? undefined : "English letters only. Other athletes see this on the board."} error={on("name")} />}
             <Input label="Mobile number" name="phone" type="tel" inputMode="tel" placeholder="09123456789" autoComplete="tel" description={on("phone") ? undefined : "Iranian mobile numbers, 11 digits starting with 09"} error={on("phone")} />
             <PasswordField label="Password" name="password" autoComplete={signup ? "new-password" : "current-password"} description={on("password") ?? (signup ? "At least 8 characters" : undefined)} />
           </div>

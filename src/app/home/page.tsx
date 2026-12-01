@@ -24,15 +24,14 @@ export default async function Home() {
       COUNT(*)::int AS sessions
     FROM pushup_sessions WHERE user_id = ${user.id}`;
   const s = rows[0] as { today: number; week: number; total: number; sessions: number };
-  const name = `${user.first_name} ${user.last_name}`;
 
   return (
     <>
-      <TopBar name={name} />
+      <TopBar name={user.name} />
       <main id="main" className={`page ${styles.main}`}>
         <header className={styles.greet}>
           <p className={styles.eyebrow}>Dashboard</p>
-          <h1 className={styles.h1}>Hi, {user.first_name}</h1>
+          <h1 className={styles.h1}>Hi, {user.name}</h1>
         </header>
 
         <div className={styles.grid}>

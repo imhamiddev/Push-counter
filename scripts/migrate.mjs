@@ -20,7 +20,7 @@ if (!url) {
 
 const sql = neon(url);
 const statements = readFileSync(new URL("../schema.sql", import.meta.url), "utf8")
-  .split(/;\s*(?:\r?\n|$)/)
+  .split(/^-- split\s*$/m)
   .map((s) => s.trim())
   .filter(Boolean);
 for (const s of statements) await sql.query(s);

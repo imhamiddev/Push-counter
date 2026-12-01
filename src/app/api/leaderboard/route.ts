@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const range: Range = r === "week" || r === "all" ? r : "day";
   const since = rangeStart(range).toISOString();
   const rows = await sql`
-    SELECT u.id, u.first_name, u.last_name, SUM(s.count)::int AS total
+    SELECT u.id, u.name, SUM(s.count)::int AS total
     FROM pushup_sessions s JOIN users u ON u.id = s.user_id
     WHERE s.created_at >= ${since}
     GROUP BY u.id ORDER BY total DESC, MIN(s.created_at) ASC LIMIT 50`;

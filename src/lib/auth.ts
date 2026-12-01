@@ -29,8 +29,8 @@ export async function getUser() {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key());
-    const rows = await sql`SELECT id, first_name, last_name FROM users WHERE id = ${payload.uid as number}`;
-    return (rows[0] as { id: number; first_name: string; last_name: string } | undefined) ?? null;
+    const rows = await sql`SELECT id, name, phone FROM users WHERE id = ${payload.uid as number}`;
+    return (rows[0] as { id: number; name: string; phone: string } | undefined) ?? null;
   } catch {
     return null;
   }
