@@ -101,3 +101,9 @@ svg { display: block; }
 
 /* Route-level loading skeletons (loading.tsx) */
 .route-loading { display: grid; gap: var(--sp-8); padding-block: 64px; }
+
+/* Entrance motion: opacity and transform only, staggered with --i, off when the user prefers reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+}

@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PushupCounter, type Feedback } from "@/lib/pushup-counter";
 import { ArrowLeft, Check, CircleCheck, OctagonAlert, Play, Ruler, Square, Trophy, TriangleAlert } from "lucide-react";
+import { AnimatedCounter } from "@/components/arc/animated-counter/animated-counter";
+import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { Logo } from "@/components/site/brand";
 import { BodyLineFig, HandsFig, PhoneSetupFig } from "@/components/site/figures";
@@ -29,7 +31,8 @@ const CHECKS = [
 ];
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
 const JOINTS = [0, 11, 12, 13, 14, 15, 16];
-type Phase = "idle" | "loading" | "counting" | "saving" | "done";
+type Phase = "idle" | "loading" | "countdown" | "counting" | "saving" | "done";
+type Summary = { isBest: boolean; best: number; today: number; yesterday: number };
 type LM = { x: number; y: number };
 
 // Arc palette, drawn on the camera frame. Good form = solid line, lost or bad form = dashed line.
@@ -70,12 +73,46 @@ export default function PushClient() {
   const [fb, setFb] = useState<Feedback>("no-body");
   const [elbow, setElbow] = useState(180);
   const [error, setError] = useState("");
+  const [cd, setCd] = useState(0);
+  const [denied, setDenied] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const audio = useRef<AudioContext | null>(null);
+  const alive = useRef(true);
 
-  useEffect(() => () => stop.current(), []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; stop.current(); }; }, []);
+
+  // Leaving mid-session: warn on close/refresh and on the browser back button.
+  useEffect(() => {
+    if (phase !== "counting") return;
+    const warn = (e: BeforeUnloadEvent) => { if (counter.current.count > 0) { e.preventDefault(); e.returnValue = ""; } };
+    const onPop = () => {
+      if (counter.current.count > 0 && !window.confirm(`Leave without saving? Your ${counter.current.count} push-ups will be lost.`)) history.pushState(null, "", location.href);
+      else router.replace("/home");
+    };
+    history.pushState(null, "", location.href);
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("popstate", onPop);
+    return () => { window.removeEventListener("beforeunload", warn); window.removeEventListener("popstate", onPop); };
+  }, [phase, router]);
+
+  function beep(freq: number, ms = 90) {
+    const a = audio.current;
+    if (!a) return;
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + ms / 1000 + 0.02);
+  }
 
   async function start() {
-    setError(""); setPhase("loading");
+    setError(""); setDenied(false); setPhase("loading");
     try {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audio.current ??= new AC(); // created inside the tap so the browser allows sound
+      await audio.current.resume().catch(() => null);
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       const v = video.current!;
       const track = stream.getVideoTracks()[0];
@@ -90,7 +127,17 @@ export default function PushClient() {
       const lm = await make("GPU").catch(() => make("CPU"));
       counter.current = new PushupCounter();
       setCount(0);
-      let raf = 0, last = 0, lastVT = -1, prev = 0;
+      let raf = 0;
+      stop.current = () => { cancelAnimationFrame(raf); stream.getTracks().forEach((x) => x.stop()); lm.close(); lock?.release(); };
+      setPhase("countdown");
+      for (const n of [3, 2, 1]) {
+        if (!alive.current) return;
+        setCd(n); beep(n === 1 ? 880 : 660, 120);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      if (!alive.current) return;
+      setCd(0);
+      let last = 0, lastVT = -1, prev = 0;
       const loop = (t: number) => {
         raf = requestAnimationFrame(loop);
         if (t - last < 66 || v.readyState < 2 || v.currentTime === lastVT) return; // about 15 fps
@@ -98,17 +145,18 @@ export default function PushClient() {
         const r = lm.detectForVideo(v, t), w = r.worldLandmarks[0];
         const f = w ? counter.current.update(w, t) : "no-body";
         setFb(f); setElbow(counter.current.elbow);
-        if (counter.current.count > prev) navigator.vibrate?.(40);
+        if (counter.current.count > prev) { navigator.vibrate?.(40); beep(990, 70); }
         prev = counter.current.count;
         setCount(counter.current.count);
         if (canvas.current) draw(canvas.current, v, r.landmarks[0], !!w && counter.current.formOk && f !== "no-body");
       };
-      stop.current = () => { cancelAnimationFrame(raf); stream.getTracks().forEach((x) => x.stop()); lm.close(); lock?.release(); };
       startedAt.current = performance.now();
       raf = requestAnimationFrame(loop);
       setPhase("counting");
-    } catch {
+    } catch (e) {
       stop.current();
+      const name = (e as DOMException)?.name;
+      setDenied(name === "NotAllowedError" || name === "SecurityError");
       setError("Could not open the camera or load the pose model. Check that camera access is allowed, then try again.");
       setPhase("idle");
     }
@@ -123,7 +171,7 @@ export default function PushClient() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ count: n, durationSec: Math.max(1, Math.round((performance.now() - startedAt.current) / 1000)) }),
     }).catch(() => null);
-    if (r?.ok) setPhase("done"); else { setError("Saving your result failed. Tap Finish Session to try again."); setPhase("counting"); }
+    if (r?.ok) { setSummary(await r.json().catch(() => null)); setPhase("done"); } else { setError("Saving your result failed. Tap Finish Session to try again."); setPhase("counting"); }
   }
 
   if (phase === "done") return (
@@ -131,12 +179,23 @@ export default function PushClient() {
       <div className={styles.doneCard}>
         <span className={styles.trophy}><Trophy size={20} strokeWidth={1.75} aria-hidden="true" /></span>
         <p className={styles.eyebrow}>Session saved</p>
-        <p className={styles.doneNum}>{num(count)}</p>
+        <p className={styles.doneNum}><AnimatedCounter value={count} /></p>
         <h1 className={styles.doneTitle}>{count === 1 ? "Push-up logged" : "Push-ups logged"}</h1>
         <p className={styles.sub}>Your result is on the leaderboard.</p>
+        {summary && (
+          <div className={styles.doneStats}>
+            {summary.isBest && <Badge tone="neutral" size="sm" pill><Trophy size={12} strokeWidth={1.75} aria-hidden="true" />Personal best</Badge>}
+            <dl>
+              <div><dt>Today</dt><dd>{num(summary.today)}</dd></div>
+              <div><dt>Yesterday</dt><dd>{num(summary.yesterday)}</dd></div>
+              <div><dt>Best set</dt><dd>{num(summary.best)}</dd></div>
+            </dl>
+            <p className={styles.sub}>{summary.yesterday === 0 ? "First day on record. Come back tomorrow to beat today." : summary.today > summary.yesterday ? `${num(summary.today - summary.yesterday)} ahead of yesterday.` : summary.today === summary.yesterday ? "Level with yesterday." : `${num(summary.yesterday - summary.today)} more to match yesterday.`}</p>
+          </div>
+        )}
         <div className={styles.doneActions}>
           <Button size="lg" onClick={() => router.replace("/home")}>Back To Home</Button>
-          <Button size="lg" variant="secondary" onClick={() => { setCount(0); setPhase("idle"); }}>Go Again</Button>
+          <Button size="lg" variant="secondary" onClick={() => { setCount(0); setSummary(null); setPhase("idle"); }}>Go Again</Button>
         </div>
       </div>
     </main>
@@ -175,7 +234,16 @@ export default function PushClient() {
               ))}
             </ol>
             <ul className={styles.checks} aria-label="Quick checks">{CHECKS.map((c) => <li key={c}><Check size={16} strokeWidth={1.75} aria-hidden="true" />{c}</li>)}</ul>
-            {error && <p className={styles.alert} role="alert"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />{error}</p>}
+            {denied ? (
+              <section className={styles.denied} role="alert">
+                <h2 className={styles.stepTitle}><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />Camera access is blocked</h2>
+                <ol>
+                  <li>Tap the lock or camera icon next to the address bar and set Camera to Allow.</li>
+                  <li>On iPhone: Settings, Safari, Camera, then choose Ask or Allow.</li>
+                  <li>Reload this page and tap Start Counting again.</li>
+                </ol>
+              </section>
+            ) : error && <p className={styles.alert} role="alert"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />{error}</p>}
           </main>
           <div className={styles.startbar}><Button size="lg" onClick={start}><Play size={16} strokeWidth={1.75} aria-hidden="true" />Got It, Start Counting</Button></div>
         </div>
@@ -191,8 +259,15 @@ export default function PushClient() {
             {error && <div className={styles.banner} data-tone="bad" role="alert"><OctagonAlert size={16} strokeWidth={1.75} aria-hidden="true" />{error}</div>}
           </div>
           {phase === "loading" && <div className={styles.veil} role="status">Getting the camera and pose model ready…</div>}
+          {phase === "countdown" && (
+            <div className={styles.countdown} role="status" aria-live="assertive">
+              <div className={styles.frame} aria-hidden="true" />
+              <p className={styles.cdNum} key={cd}>{cd}</p>
+              <p className={styles.cdHint}>Get in position. Keep your head, shoulders and hands inside the frame.</p>
+            </div>
+          )}
           <div className={styles.hudBot}>
-            <Button size="lg" variant="secondary" disabled={phase === "saving" || phase === "loading"} loading={phase === "saving"} onClick={finish}><Square size={16} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />Finish Session</Button>
+            <Button size="lg" variant="secondary" disabled={phase === "saving" || phase === "loading" || phase === "countdown"} loading={phase === "saving"} onClick={finish}><Square size={16} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />Finish Session</Button>
           </div>
         </div>
       </div>
