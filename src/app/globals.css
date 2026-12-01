@@ -30,7 +30,7 @@
   --control-track-hover: #d7d6d8;
   --success: #262931;
   --warning: #262931;
-  --danger: #262931;
+  --danger: #c4271f; /* the one hue in the palette: destructive actions and errors (sign out, form errors) */
   --info: #262931;
   --focus-outline: #262931;
 

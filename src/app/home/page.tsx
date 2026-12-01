@@ -27,7 +27,7 @@ export default async function Home() {
 
   return (
     <>
-      <TopBar name={user.name} />
+      <TopBar name={user.name} phone={user.phone} />
       <main id="main" className={`page ${styles.main}`}>
         <header className={styles.greet}>
           <p className={styles.eyebrow}>Dashboard</p>
