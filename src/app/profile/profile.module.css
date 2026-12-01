@@ -1,0 +1,10 @@
+.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding-block: var(--sp-4); }
+.back { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: 13px; font-weight: 500; }
+.col { display: grid; gap: var(--sp-4); width: min(100%, 560px); margin-inline: auto; padding-block: var(--sp-8) var(--sp-16); }
+.h1 { margin: 0 0 var(--sp-2); font-size: var(--fs-h3); }
+.card { display: grid; gap: var(--sp-4); padding: var(--sp-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--elevation-card); }
+.cardTitle { margin: 0; font-family: var(--font-body); font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
+.note { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+/* The Arc palette resolves --danger to the ink color, so the logout button gets a real red here only. */
+.session { --danger: #c4271f; }
+.session button { border-color: color-mix(in oklab, var(--danger) 45%, var(--border)); }

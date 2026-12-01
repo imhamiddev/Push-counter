@@ -1,6 +1,8 @@
 .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding-block: var(--sp-4); }
 .barEnd { display: flex; align-items: center; gap: var(--sp-4); }
-.who { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.who { display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-1); border-radius: var(--r-full); transition: background-color var(--dur-fast) var(--ease-standard); }
+.who:hover { background: var(--accent-subtle); }
+.who:hover .whoName { color: var(--foreground); }
 .whoName { font-size: 13px; color: var(--text-secondary); }
 @media (max-width: 560px) { .whoName { display: none; } }
 
