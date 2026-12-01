@@ -1,10 +1,22 @@
 .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding-block: var(--sp-4); }
-.back { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: 13px; font-weight: 500; }
+.back { display: inline-flex; align-items: center; gap: var(--sp-2); width: fit-content; font-size: 13px; font-weight: 500; }
 .col { display: grid; gap: var(--sp-4); width: min(100%, 560px); margin-inline: auto; padding-block: var(--sp-8) var(--sp-16); }
 .h1 { margin: 0 0 var(--sp-2); font-size: var(--fs-h3); }
 .card { display: grid; gap: var(--sp-4); padding: var(--sp-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--elevation-card); }
 .cardTitle { margin: 0; font-family: var(--font-body); font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
 .note { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
-/* The Arc palette resolves --danger to the ink color, so the logout button gets a real red here only. */
-.session { --danger: #c4271f; }
-.session button { border-color: color-mix(in oklab, var(--danger) 45%, var(--border)); }
+.alert { margin: 0; color: var(--danger); font-size: 13px; line-height: 1.5; }
+.hero { display: flex; align-items: center; gap: var(--sp-5); padding-bottom: var(--sp-6); border-bottom: 1px dashed var(--border); }
+.heroText { display: grid; gap: var(--sp-1); min-width: 0; }
+.heroText .h1 { margin: 0; overflow-wrap: anywhere; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; font-variant-numeric: tabular-nums; }
+.stats > div { display: grid; gap: var(--sp-1); padding-inline: var(--sp-4); border-inline-start: 1px solid var(--border); }
+.stats > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.stats dt { color: var(--text-secondary); font-size: 13px; }
+.stats dd { margin: 0; font-family: var(--font-display); font-size: 24px; letter-spacing: -.02em; }
+@media (max-width: 560px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--sp-4); } .stats > div:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; } }
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.item { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.item:last-child { border-bottom: 0; }
+.itemMain { font-size: 15px; font-weight: 500; }
+.itemMeta { color: var(--text-secondary); font-size: 13px; }
