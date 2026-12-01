@@ -41,3 +41,17 @@
 .rank { width: 20px; color: var(--text-secondary); font-size: 13px; }
 .rowName { display: inline-flex; flex: 1; align-items: center; gap: var(--sp-2); min-width: 0; font-size: 15px; }
 .rowTotal { font-size: 15px; font-weight: 500; }
+
+.goal { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-4) var(--sp-5); padding: var(--sp-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--elevation-card); }
+.goalText { display: grid; gap: var(--sp-1); min-width: 0; }
+.goalNum { margin: 0; font-family: var(--font-display); font-size: 28px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.goalNum span { color: var(--text-secondary); font-size: 18px; }
+.streak { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: var(--sp-2); width: fit-content; padding: var(--sp-1) var(--sp-3); border: 1px dashed var(--border); border-radius: var(--r-full); color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+.streak[data-on] { border-style: solid; color: var(--foreground); background: var(--accent-subtle); }
+.delta { display: inline-flex; align-items: center; gap: 2px; min-width: 28px; justify-content: flex-end; color: var(--text-secondary); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.delta[data-dir="up"] { color: var(--foreground); }
+.delta[data-dir="down"] { color: var(--danger); }
+.pinned { position: sticky; bottom: var(--sp-3); display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-3); padding: var(--sp-3) var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--elevation-card); font-variant-numeric: tabular-nums; }
+.live { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-secondary); font-size: 12px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--foreground); }
+@media (prefers-reduced-motion: no-preference) { .dot { animation: pulse 2s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .3; } } }
