@@ -27,7 +27,7 @@ describe("PushupCounter", () => {
   });
   it("ignores shallow dips", () => {
     const c = new PushupCounter(); let t = ready(c, 0);
-    for (let i = 0; i < 3; i++) { t = run(c, 175, 125, 600, t); t = run(c, 125, 175, 600, t); }
+    for (let i = 0; i < 3; i++) { t = run(c, 175, 135, 600, t); t = run(c, 135, 175, 600, t); }
     expect(c.count).toBe(0);
   });
   it("ignores reps that are too fast", () => {
@@ -42,5 +42,41 @@ describe("PushupCounter", () => {
   it("reports no-body when arms are not visible", () => {
     const c = new PushupCounter();
     expect(c.update(Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 })), 0)).toBe("no-body");
+  });
+  it("counts a rep without going all the way down (chest stays off the floor)", () => {
+    const c = new PushupCounter(); let t = ready(c, 0);
+    t = run(c, 175, 112, 700, t); t = run(c, 112, 175, 700, t);
+    expect(c.count).toBe(1);
+  });
+});
+
+describe("resting between reps", () => {
+  const oneRep = () => { const c = new PushupCounter(); let t = ready(c, 0); t = run(c, 175, 90, 700, t); t = run(c, 90, 175, 700, t); return { c, t }; };
+  it("does not warn while reps keep coming", () => {
+    const { c, t: t0 } = oneRep(); let t = t0;
+    for (let i = 0; i < 4; i++) { t = run(c, 175, 90, 700, t); expect(c.idle(t).sec).toBe(0); t = run(c, 90, 175, 700, t); expect(c.idle(t).sec).toBe(0); }
+    expect(c.count).toBe(5);
+  });
+  it("starts a 3-2-1 countdown after a short stillness, then expires", () => {
+    const { c, t } = oneRep();
+    expect(c.idle(t + 1000).sec).toBe(0);
+    expect(c.idle(t + 1600).sec).toBe(3);
+    expect(c.idle(t + 2700).sec).toBe(2);
+    expect(c.idle(t + 3600).sec).toBe(1);
+    expect(c.idle(t + 4600).expired).toBe(true);
+  });
+  it("keeps counting down when the body leaves the frame", () => {
+    const { c, t } = oneRep();
+    expect(c.update(Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 })), t + 500)).toBe("no-body");
+    expect(c.idle(t + 4600).expired).toBe(true);
+  });
+  it("never warns before the first rep", () => {
+    const c = new PushupCounter(); const t = ready(c, 0);
+    expect(c.idle(t + 10_000)).toEqual({ sec: 0, expired: false });
+  });
+  it("resume() restarts the timer", () => {
+    const { c, t } = oneRep();
+    c.resume(t + 3000);
+    expect(c.idle(t + 4000).sec).toBe(0);
   });
 });

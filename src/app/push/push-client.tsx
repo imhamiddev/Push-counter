@@ -20,11 +20,13 @@ const HINT: Record<Feedback, [Tone, string]> = {
   "get-ready": ["warn", "Straighten your arms to start counting."],
   "bad-form": ["bad", "Keep your body straight. Don't let your back sag or hips rise."],
   active: ["ok", "Good. Keep going."],
-  shallow: ["warn", "Go lower. Bend your elbows more."],
+  shallow: ["warn", "Go a little lower. Your chest does not need to touch the floor."],
   "too-fast": ["warn", "Slow down. Control the movement."],
 };
 const ICON = { ok: CircleCheck, warn: TriangleAlert, bad: OctagonAlert } as const;
 const CHECKS = [
+  "Only you should be in the frame. If someone else appears, counting pauses and the screen flashes red.",
+  "Do not stop between push-ups. After a short pause a 3-second countdown starts, then the session ends.",
   "Use a well-lit room, without a bright window or lamp behind you.",
   "Hold your arms fully straight for a moment before the first rep.",
   "If the skeleton turns dashed, your shoulders or hands are out of view. Move back a little.",
@@ -74,6 +76,9 @@ export default function PushClient() {
   const [elbow, setElbow] = useState(180);
   const [error, setError] = useState("");
   const [cd, setCd] = useState(0);
+  const [alert, setAlert] = useState<"multi" | "idle" | null>(null);
+  const [idleSec, setIdleSec] = useState(0);
+  const [endedEarly, setEndedEarly] = useState(false);
   const [denied, setDenied] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const audio = useRef<AudioContext | null>(null);
@@ -123,7 +128,7 @@ export default function PushClient() {
       const lock = await (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): void }> } }).wakeLock?.request("screen").catch(() => null);
       const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks(WASM);
-      const make = (delegate: "GPU" | "CPU") => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1 });
+      const make = (delegate: "GPU" | "CPU") => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 2 }); // 2 so a second person can be detected and warned about
       const lm = await make("GPU").catch(() => make("CPU"));
       counter.current = new PushupCounter();
       setCount(0);
@@ -137,13 +142,23 @@ export default function PushClient() {
       }
       if (!alive.current) return;
       setCd(0);
-      let last = 0, lastVT = -1, prev = 0;
+      let last = 0, lastVT = -1, prev = 0, many = 0, one = 0, multi = false, lastSec = 0, ended = false;
       const loop = (t: number) => {
         raf = requestAnimationFrame(loop);
         if (t - last < 66 || v.readyState < 2 || v.currentTime === lastVT) return; // about 15 fps
         last = t; lastVT = v.currentTime;
+        if (ended) return;
         const r = lm.detectForVideo(v, t), w = r.worldLandmarks[0];
-        const f = w ? counter.current.update(w, t) : "no-body";
+        // Exactly one person: after 3 frames with a second person counting pauses and the screen warns; 5 clean frames clear it.
+        if (r.landmarks.length > 1) { many++; one = 0; } else { one++; many = 0; }
+        if (!multi && many >= 3) { multi = true; setAlert("multi"); navigator.vibrate?.([120, 60, 120]); beep(220, 220); }
+        else if (multi && one >= 5) { multi = false; setAlert(null); counter.current.resume(t); }
+        const f = !multi && w ? counter.current.update(w, t) : multi ? "active" : "no-body";
+        if (!multi) {
+          const idle = counter.current.idle(t);
+          if (idle.expired) { ended = true; finish(true); return; }
+          if (idle.sec !== lastSec) { lastSec = idle.sec; setIdleSec(idle.sec); setAlert(idle.sec > 0 ? "idle" : null); if (idle.sec > 0) { navigator.vibrate?.(30); beep(520, 90); } }
+        }
         setFb(f); setElbow(counter.current.elbow);
         if (counter.current.count > prev) { navigator.vibrate?.(40); beep(990, 70); }
         prev = counter.current.count;
@@ -162,8 +177,9 @@ export default function PushClient() {
     }
   }
 
-  async function finish() {
+  async function finish(idleEnd = false) {
     stop.current();
+    setAlert(null); setEndedEarly(idleEnd);
     const n = counter.current.count;
     if (n === 0) { setPhase("idle"); return; }
     setPhase("saving");
@@ -181,7 +197,7 @@ export default function PushClient() {
         <p className={styles.eyebrow}>Session saved</p>
         <p className={styles.doneNum}><AnimatedCounter value={count} /></p>
         <h1 className={styles.doneTitle}>{count === 1 ? "Push-up logged" : "Push-ups logged"}</h1>
-        <p className={styles.sub}>Your result is on the leaderboard.</p>
+        <p className={styles.sub}>{endedEarly ? "The session ended because you stopped for too long. Resting between push-ups is not allowed, but your reps are saved." : "Your result is on the leaderboard."}</p>
         {summary && (
           <div className={styles.doneStats}>
             {summary.isBest && <Badge tone="neutral" size="sm" pill><Trophy size={12} strokeWidth={1.75} aria-hidden="true" />Personal best</Badge>}
@@ -249,7 +265,7 @@ export default function PushClient() {
         </div>
       )}
       <div className={styles.live} style={{ display: showLive ? undefined : "none" }}>
-        <div className={styles.view}>
+        <div className={styles.view} data-alert={alert ?? undefined}>
           <video ref={video} playsInline muted />
           <canvas ref={canvas} />
           <div className={styles.hudTop}>
@@ -266,8 +282,24 @@ export default function PushClient() {
               <p className={styles.cdHint}>Get in position. Keep your head, shoulders and hands inside the frame.</p>
             </div>
           )}
+          {phase === "counting" && alert && (
+            <div className={styles.alertOverlay} data-kind={alert} role="alert" aria-live="assertive">
+              {alert === "multi" ? (
+                <>
+                  <p className={styles.alertTitle}>Only one person allowed</p>
+                  <p className={styles.alertSub}>Counting is paused. Ask everyone else to step out of the frame.</p>
+                </>
+              ) : (
+                <>
+                  <p className={styles.alertNum} key={idleSec}>{idleSec}</p>
+                  <p className={styles.alertTitle}>Keep going</p>
+                  <p className={styles.alertSub}>Stopping between push-ups counts as resting. Start now or the session ends.</p>
+                </>
+              )}
+            </div>
+          )}
           <div className={styles.hudBot}>
-            <Button size="lg" variant="secondary" disabled={phase === "saving" || phase === "loading" || phase === "countdown"} loading={phase === "saving"} onClick={finish}><Square size={16} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />Finish Session</Button>
+            <Button size="lg" variant="secondary" disabled={phase === "saving" || phase === "loading" || phase === "countdown"} loading={phase === "saving"} onClick={() => finish()}><Square size={16} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />Finish Session</Button>
           </div>
         </div>
       </div>
