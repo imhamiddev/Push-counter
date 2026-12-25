@@ -11,7 +11,7 @@ import {
   range,
   type Routine,
 } from '../src/training.ts'
-import { ago, total } from '../src/client.ts'
+import { ago, onDay, total } from '../src/client.ts'
 import { lights } from '../src/lights.ts'
 
 const set = (at: Date, reps = 3) => ({ id: at.toISOString(), at: +at, reps, seconds: 10 })
@@ -40,6 +40,17 @@ test('progress counts distinct local days and overlapping weekly periods remain 
   assert.equal(stats.badges.length, 30)
   assert.equal(daily(workouts).flatMap((d) => d.items).length, 4)
   assert.equal(daily(workouts, 7, 7).flatMap((d) => d.items).length, 1)
+})
+test('calendar lookups respect local midnight, input order and newly saved sets', () => {
+  const night = set(new Date(2026, 11, 31, 23, 59))
+  const morning = set(new Date(2027, 0, 1, 0, 1))
+  const noon = set(new Date(2027, 0, 1, 12))
+  const sets = [morning, night, noon]
+  assert.deepEqual(onDay(sets, new Date(2027, 0, 1)), [morning, noon])
+  assert.equal(measures(sets).record, 2)
+  const next = new Date(2027, 0, 2)
+  assert.equal(measures([set(next), ...sets]).record, 3)
+  assert.deepEqual(onDay(sets, next), [])
 })
 test('all Tempo lights have geometry and retain the four rarity groups', () => {
   assert.equal(new Set(lights.map((l) => l.name)).size, 24)

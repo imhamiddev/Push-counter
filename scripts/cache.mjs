@@ -9,14 +9,18 @@ const files = readdirSync('dist', { recursive: true, withFileTypes: true })
   .map((e) => (e.parentPath + '/' + e.name).replaceAll('\\', '/').slice(4))
   .sort()
 const code = readFileSync('scripts/worker.js', 'utf8')
-const hash = createHash('sha256').update(code)
-for (const file of files) hash.update(file).update(readFileSync('dist' + file))
+const vision = files.filter((p) => p.startsWith('/vision/') || p.startsWith('/assets/vision_bundle-'))
+const shell = files.filter((p) => !vision.includes(p) && !p.startsWith('/licenses/'))
+function fingerprint(paths, seed = '') {
+  const hash = createHash('sha256').update(seed)
+  for (const file of paths) hash.update(file).update(readFileSync('dist' + file))
+  return hash.digest('hex').slice(0, 14)
+}
+const cameraVersion = 'pc-vision-' + fingerprint(vision)
+const version = 'pc-' + fingerprint(shell, code + cameraVersion)
 writeFileSync(
   'dist/sw.js',
-  'const version="pc-' +
-    hash.digest('hex').slice(0, 14) +
-    '", files=' +
-    JSON.stringify(files) +
-    ';\n' +
+  `const version="${version}", files=${JSON.stringify(shell)};\n` +
+    `const cameraVersion="${cameraVersion}", vision=${JSON.stringify(vision)};\n` +
     code,
 )

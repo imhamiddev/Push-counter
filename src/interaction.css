@@ -1,12 +1,12 @@
 /* Motion follows the input. The video and pose canvas never receive an entrance transform. */
 :root {
-  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --snap: cubic-bezier(0.22, 1.42, 0.36, 1);
-  --glide: cubic-bezier(0.22, 0.85, 0.23, 1.06);
+  --settle: cubic-bezier(0.25, 0.68, 0.26, 1);
+  --snap: cubic-bezier(0.24, 1.08, 0.36, 1);
+  --glide: cubic-bezier(0.26, 0.72, 0.25, 1);
 }
 @keyframes lift {
   from {
-    opacity: 0;
+    opacity: var(--lift-opacity, 0);
     transform: translateY(var(--lift, 12px));
   }
 }
@@ -18,16 +18,16 @@
 @keyframes roll-in {
   from {
     opacity: 0;
-    transform: translateY(60%);
+    transform: translateY(36%);
   }
 }
 @keyframes pop {
   0% {
-    transform: scale(0.76);
+    transform: scale(0.9);
     opacity: 0.28;
   }
   55% {
-    transform: scale(1.09);
+    transform: scale(1.035);
   }
   100% {
     transform: scale(1);
@@ -37,7 +37,7 @@
 @keyframes enter-page {
   from {
     transform: translateX(var(--travel, 14px));
-    opacity: 0.15;
+    opacity: 0.38;
   }
 }
 @keyframes brighten {
@@ -115,7 +115,7 @@
 }
 @keyframes switch-view {
   from {
-    transform: rotateY(-85deg);
+    transform: rotateY(-54deg);
     opacity: 0.5;
   }
 }
@@ -124,7 +124,7 @@
     transform: scale(0.9);
   }
   42% {
-    transform: scale(1.12);
+    transform: scale(1.065);
   }
   100% {
     transform: scale(1);
@@ -188,7 +188,7 @@
 }
 @keyframes unfold {
   from {
-    transform: rotate(-26deg) scale(0.65);
+    transform: rotate(-26deg) scale(0.82);
     opacity: 0;
   }
 }
@@ -200,40 +200,43 @@
 }
 
 /* The dial and its light react to a real tap, including on touch-only screens. */
-.welcome header,
+.intro {
+  --lift-opacity: 0.62;
+}
 .welcome footer {
-  animation: appear 0.38s var(--settle) both;
+  animation: appear 0.55s var(--settle) both;
 }
 .intro h1 {
-  animation: lift 0.54s var(--settle) both;
-  --lift: 18px;
+  animation: lift 0.74s var(--settle) both;
+  --lift: 12px;
 }
 .intro p {
-  animation: lift 0.43s var(--settle) 60ms both;
+  animation: lift 0.63s var(--settle) 60ms both;
 }
 .intro .primary {
-  animation: lift 0.36s var(--settle) 105ms backwards;
+  animation: lift 0.56s var(--settle) 55ms backwards;
   --lift: 7px;
 }
 .intro .primary::after {
-  animation: sheen 0.94s var(--settle) 0.46s backwards;
+  animation: sheen 1.24s var(--settle) 0.46s backwards;
 }
 .intro .privacy {
-  animation: appear 0.42s ease 105ms backwards;
+  animation: appear 0.55s ease 105ms backwards;
 }
-.loading .brand svg {
-  animation: brighten 1s ease-in-out infinite;
+.welcome[aria-busy] .brand svg {
+  animation: brighten 1.65s ease-in-out infinite;
 }
 .orb-wrap {
   border-radius: 50%;
   grid-template: 100% / minmax(0, 1fr);
   justify-content: stretch;
   cursor: pointer;
-  transition: transform 0.34s var(--snap);
+  transition: transform 0.5s var(--snap);
   padding: 0;
   touch-action: manipulation;
 }
 .orb-wrap:active {
+  transition-duration: 100ms;
   transform: scale(0.965);
 }
 .orb-wrap .orb {
@@ -242,10 +245,10 @@
   pointer-events: none;
 }
 .visual .orb {
-  animation: pop 0.54s var(--settle);
+  animation: pop 0.74s var(--settle);
 }
 .floor {
-  animation: breathe 5.2s ease-in-out infinite;
+  animation: breathe 8s ease-in-out infinite;
 }
 .liquid b {
   position: absolute;
@@ -254,8 +257,8 @@
   background: radial-gradient(closest-side, #bee2ff54, transparent);
   opacity: 0;
   transition:
-    opacity 0.32s,
-    transform 0.28s var(--settle);
+    opacity 0.49s,
+    transform 0.46s var(--settle);
 }
 @media (hover: hover) {
   .orb-wrap:hover .liquid b {
@@ -268,8 +271,7 @@
 }
 .ring .tick {
   stroke: var(--light);
-  animation: charge 0.22s ease-out backwards;
-  transition: opacity 0.2s ease-out;
+  animation: charge 0.78s var(--settle) backwards;
 }
 .orb-wrap[data-full='true'] .tick {
   stroke: #8af2cf;
@@ -286,7 +288,7 @@
   inset: 32% -10% -30%;
   border-radius: 50%;
   background: radial-gradient(ellipse at 42% 70%, #bcddffa3, #4faaff4a 25%, #376aff20 49%, transparent 70%);
-  animation: drift 6.4s ease-in-out infinite;
+  animation: drift 9.5s ease-in-out infinite;
 }
 .orb-wrap .orb > span,
 .orb-value {
@@ -298,14 +300,14 @@
   letter-spacing: -0.06em;
   line-height: 1;
   font-weight: 650;
-  animation: guide 0.2s var(--settle);
+  animation: guide 0.34s var(--settle);
 }
 .goal .orb > span {
   font-size: clamp(9px, 3.3cqw, 13px);
   margin-top: 2.5cqw;
 }
 .digits g {
-  animation: shift-digit 0.3s var(--settle);
+  animation: shift-digit 0.48s var(--settle);
 }
 .echo {
   pointer-events: none;
@@ -316,7 +318,7 @@
   aspect-ratio: 1;
   opacity: 0;
   border: 1.5px solid #c9e6ff;
-  animation: expand 0.54s var(--settle);
+  animation: expand 0.74s var(--settle);
 }
 .digit-window {
   display: inline-block;
@@ -327,7 +329,7 @@
 }
 .digit-window > span {
   display: inline-block;
-  animation: roll-in 225ms var(--settle);
+  animation: roll-in 420ms var(--settle);
 }
 .score {
   white-space: nowrap;
@@ -341,7 +343,7 @@ button.row > small:not(:first-child),
 .sub,
 .goal .chip,
 .chart-head span {
-  animation: guide 0.18s var(--settle);
+  animation: guide 0.31s var(--settle);
 }
 
 /* Navigation and segmented filters keep one continuously interruptible marker. */
@@ -352,7 +354,7 @@ button.row > small:not(:first-child),
 .app > section,
 .auth section,
 .session[data-stage='instructions'] {
-  animation: enter-page 0.23s var(--settle);
+  animation: enter-page 0.44s var(--settle);
 }
 .nav-glass,
 .tabs {
@@ -384,8 +386,8 @@ header .tabs {
   position: relative;
   z-index: 1;
   transition:
-    color 0.14s,
-    transform 0.15s;
+    color 0.24s,
+    transform 0.26s;
 }
 .tabs button[aria-pressed='true'],
 .tabs button[aria-pressed='true']:hover,
@@ -407,7 +409,7 @@ header .tabs {
   border-radius: 24px;
   background: #fafafa;
   box-shadow: 0 2px 6px #0001;
-  transition: transform 265ms var(--glide);
+  transition: transform 430ms var(--glide);
 }
 .nav-glass .track {
   inset: 4px;
@@ -421,17 +423,17 @@ header .tabs {
   position: relative;
   z-index: 1;
   transition:
-    color 0.14s,
-    transform 0.18s var(--snap);
+    color 0.24s,
+    transform 0.31s var(--snap);
 }
 .nav-glass button[aria-current] svg {
-  animation: pop 0.3s var(--settle);
+  animation: pop 0.48s var(--settle);
 }
 .nav-glass button:active {
   transform: scale(0.93);
 }
 .app > nav {
-  animation: appear 0.2s ease-out;
+  animation: appear 0.34s ease-out;
 }
 .toast {
   position: fixed;
@@ -452,14 +454,14 @@ header .tabs {
   background: #102829;
   box-shadow: 0 8px 26px #0007;
   transform: translateX(-50%);
-  animation: notify 2.15s var(--settle) forwards;
+  animation: notify 3s var(--settle) forwards;
 }
 .toast svg {
   color: #86ecc2;
 }
 .notice {
   position: relative;
-  animation: guide 0.2s ease-out;
+  animation: guide 0.34s ease-out;
 }
 .bars {
   touch-action: pan-y;
@@ -468,8 +470,8 @@ header .tabs {
 }
 .bars button span {
   transform-origin: bottom;
-  animation: grow 0.28s var(--settle);
-  transition: transform 0.26s var(--settle);
+  animation: grow 0.46s var(--settle);
+  transition: transform 0.44s var(--settle);
 }
 .bars button {
   touch-action: pan-y;
@@ -486,8 +488,8 @@ header .tabs {
 .bars button[aria-pressed='true'] span:not(.lit) {
   background: var(--light);
 }
-.card:has(.more[aria-expanded='true']) .row:nth-child(n + 5):not(.more) {
-  animation: rank-in 0.18s var(--settle);
+.card:has(.more[aria-expanded='true']) .row:nth-child(n + 5):nth-child(-n + 9):not(.more) {
+  animation: rank-in 0.31s var(--settle);
 }
 .more svg:last-child {
   margin-left: 2px;
@@ -510,28 +512,28 @@ header .tabs {
   border-radius: 50%;
   background: radial-gradient(ellipse at 50% 105%, #9cc2ff, #2f6bff 22%, #14234e 73%, #384881);
   border: 1px solid #ffffff3d;
-  animation: focus-bracket 1s ease-in-out infinite;
+  animation: focus-bracket 1.65s ease-in-out infinite;
 }
 .leaders .podium,
 .ranking-list {
-  transition: opacity 0.18s ease-out;
+  transition: opacity 0.31s ease-out;
 }
 .leaders[aria-busy='true'] .podium,
 .leaders[aria-busy='true'] .ranking-list {
   opacity: 0.5;
 }
 .ranking-list {
-  animation: rank-in 0.2s var(--settle);
+  animation: rank-in 0.34s var(--settle);
 }
 .leaders .mine .round {
   border-color: #9cc2ff6b;
 }
 .podium .orb,
 .identity .orb {
-  animation: pop 0.36s var(--settle);
+  animation: pop 0.56s var(--settle);
 }
 .identity .orb {
-  animation-duration: 0.27s;
+  animation-duration: 0.45s;
 }
 
 /* Presses stay responsive during long API calls. */
@@ -542,13 +544,13 @@ button,
 .quick svg,
 .tile {
   transition:
-    transform 0.26s var(--snap),
-    background-color 0.16s,
-    opacity 0.16s,
-    color 0.16s;
+    transform 0.44s var(--snap),
+    background-color 0.23s,
+    opacity 0.23s,
+    color 0.23s;
 }
 button:active {
-  transition-duration: 90ms;
+  transition-duration: 100ms;
   transform: scale(0.965);
 }
 button.row:active {
@@ -565,7 +567,7 @@ button.round:active {
   transform: rotate(-13deg) scale(0.94);
 }
 .quick svg {
-  animation: unfold 0.34s var(--settle);
+  animation: unfold 0.5s var(--settle);
 }
 .primary {
   position: relative;
@@ -588,15 +590,15 @@ button.round:active {
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin 0.72s linear infinite;
+  animation: spin 1.05s linear infinite;
 }
 .form label:focus-within {
   color: var(--light);
 }
 .form input:not([type='checkbox']) {
   transition:
-    background-color 0.17s,
-    border-color 0.17s;
+    background-color 0.27s,
+    border-color 0.27s;
 }
 .form input:not([type='checkbox']):focus {
   border-color: #9cc2ff99;
@@ -607,20 +609,20 @@ button.round:active {
   border-color: #ffab8b;
 }
 [role='alert'] {
-  animation: guide 0.17s ease-out;
+  animation: guide 0.27s ease-out;
 }
 .eye svg,
 .choice svg {
-  animation: switch-view 0.22s var(--settle);
+  animation: switch-view 0.36s var(--settle);
 }
 .choice span {
-  animation: guide 0.22s var(--settle);
+  animation: guide 0.36s var(--settle);
 }
 .toggle input {
-  transition: background-color 0.18s;
+  transition: background-color 0.31s;
 }
 .toggle input:before {
-  transition: transform 0.24s var(--snap);
+  transition: transform 0.39s var(--snap);
 }
 .toggle input:active:before {
   transform: translateX(2px) scaleX(1.13);
@@ -635,17 +637,17 @@ button.round:active {
   animation: brighten 0.75s ease-in-out infinite;
 }
 dialog[open] {
-  animation: open-sheet 0.26s var(--settle);
+  animation: open-sheet 0.44s var(--settle);
 }
 dialog[open]::backdrop {
-  animation: appear 0.2s ease-out;
+  animation: appear 0.34s ease-out;
 }
 dialog[data-closing] {
-  animation: slide-away 0.15s ease-in both;
+  animation: slide-away 0.26s ease-in both;
   pointer-events: none;
 }
 dialog[data-closing]::backdrop {
-  animation: fade-away 0.15s ease-in both;
+  animation: fade-away 0.26s ease-in both;
 }
 dialog form {
   margin-top: 7px;
@@ -668,7 +670,7 @@ dialog form {
   overflow: hidden;
 }
 .session[data-stage='loading'] .feed {
-  animation: appear 0.18s ease-out;
+  animation: appear 0.31s ease-out;
 }
 .loader i {
   border: 2px solid #9cc2ff52;
@@ -682,21 +684,21 @@ dialog form {
   inset: -2px;
   border-radius: 50%;
   border: 1px solid #7dffcb;
-  animation: expand 1.65s ease-out infinite;
+  animation: expand 2.3s ease-out infinite;
 }
 .dot.green {
   position: relative;
 }
 .cue span {
-  animation: guide 0.14s var(--settle);
+  animation: guide 0.24s var(--settle);
 }
 .cue svg {
-  animation: pop 0.22s var(--settle);
+  animation: pop 0.36s var(--settle);
 }
 .rep {
   font-variant-numeric: tabular-nums;
   transform-origin: 35% 45%;
-  animation: pulse-rep 0.225s var(--settle);
+  animation: pulse-rep 0.36s var(--settle);
 }
 .rep-pulse {
   position: absolute;
@@ -704,7 +706,7 @@ dialog form {
   border: 1.5px solid #92ffce;
   opacity: 0;
   border-radius: inherit;
-  animation: flash 0.39s ease-out;
+  animation: flash 0.55s ease-out;
 }
 .goal-badge {
   position: absolute;
@@ -718,20 +720,20 @@ dialog form {
   padding: 7px 11px;
   background: #0a312ddb;
   border-radius: 22px;
-  animation: lift 0.23s var(--settle);
+  animation: lift 0.44s var(--settle);
 }
 .interruption,
 .result .stats {
-  animation: lift 0.24s var(--settle);
+  animation: lift 0.39s var(--settle);
 }
 .result .mini svg {
-  animation: pop 0.38s var(--settle);
+  animation: pop 0.55s var(--settle);
 }
 .result .mini {
   margin-bottom: 40px;
 }
 .result .score .digit-window > span {
-  animation-duration: 0.32s;
+  animation-duration: 0.49s;
 }
 .burst {
   position: absolute;
@@ -756,7 +758,7 @@ dialog form {
   border-radius: 3px;
   opacity: 0;
   background: #9cc2ff;
-  animation: celebrate 0.55s 110ms var(--settle) both;
+  animation: celebrate 0.85s 110ms var(--settle) both;
 }
 .burst i:nth-child(odd):before {
   height: 6px;
@@ -764,7 +766,7 @@ dialog form {
   background: #fff;
 }
 .burst.large i:nth-child(3n):before {
-  animation-duration: 0.64s;
+  animation-duration: 0.96s;
   background: #72fbc3;
 }
 .burst.large i:nth-child(even):before {
@@ -782,7 +784,7 @@ dialog form {
     transform: translateY(-1px) scale(1.08);
   }
   .primary:not(.glass):not(.intro .primary):hover:after {
-    animation: sheen 0.76s var(--settle);
+    animation: sheen 1.12s var(--settle);
   }
   .welcome footer > div:hover .tile {
     transform: translateY(-3px) rotate(-5deg);

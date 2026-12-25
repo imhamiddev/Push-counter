@@ -1,6 +1,6 @@
 import type { Account, Profile, Workout } from './types.ts'
 import type { Preferences } from './client.ts'
-import { ago, best, sameDay, streak, total } from './client.ts'
+import { ago, best, byDay, onDay, streak, total } from './client.ts'
 import { lights } from './lights.ts'
 
 export const hues = ['Ocean', 'Violet', 'Mint', 'Ember', 'Solar'] as const
@@ -39,12 +39,21 @@ export const weekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export const dayIndex = (d: Date) => (d.getDay() + 6) % 7
 export const daysText = (r: Routine) =>
   r.days.length === 7 ? 'Every day' : weekday.filter((_, i) => r.days.includes(i)).join(', ')
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 export const dateLabel = (
   t: number | Date,
   options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' },
-) => new Date(t).toLocaleDateString('en-US', options)
-export const timeLabel = (t: number) =>
-  new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+) => {
+  const key = JSON.stringify(options)
+  let format = dateFormats.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', options)
+    dateFormats.set(key, format)
+  }
+  return format.format(t)
+}
+export const timeLabel = (t: number) => clock.format(t)
 export const activity = (sets: Workout[]) => sets.reduce((n, w) => n + w.seconds, 0)
 export const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 export function nextRoutine(routines: Routine[], now = new Date()) {
@@ -110,12 +119,12 @@ export type Props = {
 }
 export const xpFor = (reps: number, sets: number, days: number) => reps + sets * 10 + days * 25
 export function measures(sets: Workout[]) {
-  const dates = new Set(sets.map((w) => new Date(w.at).toDateString()))
-  let record = 0,
-    run = 0
-  for (const date of [...dates].map((s) => new Date(s)).sort((a, b) => +a - +b)) {
-    date.setDate(date.getDate() - 1)
-    run = dates.has(date.toDateString()) ? run + 1 : 1
+  const dates = byDay(sets)
+  let record = 0
+  for (const day of dates.keys()) {
+    if (dates.has(day - 1)) continue
+    let run = 1
+    while (dates.has(day + run)) run++
     record = Math.max(record, run)
   }
   const reps = total(sets)
@@ -158,7 +167,7 @@ export function measures(sets: Workout[]) {
   return { record, xp, level: Math.floor(xp / 300) + 1, days, reps, badges, streak: streak(sets) }
 }
 export function collection(sets: Workout[], challenge = 0) {
-  const xp = xpFor(total(sets), sets.length, new Set(sets.map((w) => new Date(w.at).toDateString())).size)
+  const xp = xpFor(total(sets), sets.length, byDay(sets).size)
   const thresholds: Record<string, number> = {
     Orb: 0,
     Tile: 20,
@@ -196,9 +205,7 @@ export function challengeDays(sets: Workout[], since: number) {
   return range(7).map((i) => {
     const d = new Date(since)
     d.setDate(d.getDate() + i)
-    return (
-      sets.some((w) => w.at >= since && sameDay(w.at, d)) || (i === 0 && sets.some((w) => sameDay(w.at, d)))
-    )
+    return onDay(sets, d).length > 0
   })
 }
 export function getLights(sets: Workout[], since: number) {
@@ -207,7 +214,7 @@ export function getLights(sets: Workout[], since: number) {
 export function daily(sets: Workout[], length = 7, offset = 0) {
   return range(length).map((i) => {
     const date = ago(length - i - 1 + offset)
-    const items = sets.filter((w) => sameDay(w.at, date))
+    const items = onDay(sets, date)
     return { date, items, reps: total(items) }
   })
 }

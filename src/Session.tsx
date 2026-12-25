@@ -57,6 +57,15 @@ export function Session({ prefs, exit, save, today, plan }: Props) {
   const audio = useRef<AudioContext | null>(null)
   const result = useRef<Workout | null>(null)
 
+  useEffect(() => {
+    // Only fetch the pose model when a workout is opened. Camera access still requires a tap.
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.ready
+        .then((reg) => reg.active?.postMessage('prepare-camera'))
+        .catch(() => {})
+    }
+  }, [])
+
   useEffect(
     () => () => {
       void audio.current?.close()
@@ -140,6 +149,8 @@ export function Session({ prefs, exit, save, today, plan }: Props) {
         startAt = performance.now() + (prefs.countdown ? 3000 : 0)
         if (prefs.countdown) leadFor(3)
         let lastCount = c.reps
+        let lastCue: Hint = 'empty'
+        let lastAdvice: Hint | undefined
         stop = track(
           v,
           canvas.current!,
@@ -149,8 +160,14 @@ export function Session({ prefs, exit, save, today, plan }: Props) {
           prefs.joints,
           (hint, advice) => {
             if (c.phase !== 'setup' && !clock.started) clock.started = performance.now()
-            setCue(hint)
-            setAdvice(advice)
+            if (hint !== lastCue) {
+              lastCue = hint
+              setCue(hint)
+            }
+            if (advice !== lastAdvice) {
+              lastAdvice = advice
+              setAdvice(advice)
+            }
             if (c.reps !== lastCount) {
               lastCount = c.reps
               setCount(lastCount)

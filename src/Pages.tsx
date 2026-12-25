@@ -7,7 +7,7 @@ import {
   initials,
   message,
   number,
-  sameDay,
+  onDay,
   streak,
   stored,
   store,
@@ -15,9 +15,9 @@ import {
 } from './client.ts'
 import type { Profile, Rank, Workout } from './types.ts'
 import { ProfileForm } from './Welcome.tsx'
-import { Brand, Icon, Modal, GoalOrb, Glider, Score, Round, Stats, Tabs, Toggle } from './ui.tsx'
+import { Brand, Icon, Modal, Glider, Score, Round, Stats, Tabs, Toggle } from './ui.tsx'
 
-import { GoalEditor, Jump, Light, Share, ModePicker, Choices } from './kit.tsx'
+import { GoalEditor, GoalOrb, Jump, Light, Share, ModePicker, Choices } from './kit.tsx'
 import { Calendar } from './Rewards.tsx'
 import {
   dateLabel,
@@ -135,7 +135,7 @@ export function Home({ data: { user, workouts }, prefs, navigate, train }: Props
     ],
   }
   const [icon, title, sub, go] = cards[widget] ?? cards['Next set']
-  const today = workouts.filter((w) => sameDay(w.at))
+  const today = onDay(workouts)
   const n = total(today)
   return (
     <section className="home" data-hue={n >= prefs.goal ? 'Mint' : prefs.hue}>
@@ -204,7 +204,8 @@ export function Home({ data: { user, workouts }, prefs, navigate, train }: Props
 }
 
 function History({ workouts }: { workouts: Workout[] }) {
-  const [more, setMore] = useState(false)
+  const [limit, setLimit] = useState(4)
+  const more = limit > 4
   return (
     <>
       <h3>Recent sets</h3>
@@ -212,7 +213,7 @@ function History({ workouts }: { workouts: Workout[] }) {
         {workouts.length === 0 ? (
           <p className="empty">Your saved sets will appear here.</p>
         ) : (
-          workouts.slice(0, more ? undefined : 4).map((w) => (
+          workouts.slice(0, limit).map((w) => (
             <div className="row" key={w.id}>
               <span className="tile">
                 <Icon name="bolt-fill" size={18} />
@@ -220,7 +221,7 @@ function History({ workouts }: { workouts: Workout[] }) {
               <span>
                 {number(w.reps)} push-ups
                 <small>
-                  {new Date(w.at).toLocaleString('en-US', {
+                  {dateLabel(w.at, {
                     month: 'short',
                     day: 'numeric',
                     hour: 'numeric',
@@ -233,8 +234,17 @@ function History({ workouts }: { workouts: Workout[] }) {
           ))
         )}
         {workouts.length > 4 && (
-          <button aria-expanded={more} className="row more" onClick={() => setMore(!more)}>
-            {more ? 'Show less' : 'Show all sets'} <Icon name="chevron-right" size={16} />
+          <button
+            aria-expanded={more}
+            className="row more"
+            onClick={() => setLimit(limit >= workouts.length ? 4 : limit + 20)}
+          >
+            {limit >= workouts.length
+              ? 'Show less'
+              : workouts.length > limit + 20
+                ? 'Show more sets'
+                : 'Show all sets'}{' '}
+            <Icon name="chevron-right" size={16} />
           </button>
         )}
       </div>
@@ -259,19 +269,19 @@ export function Insights({ data: { workouts }, prefs, navigate }: Props) {
       period === 'Month'
         ? new Date(month.getFullYear(), month.getMonth(), i + 1)
         : ago(period === 'Day' ? 0 : size - 1 - i)
-    const sets = workouts.filter(
-      (w) => sameDay(w.at, date) && (period !== 'Day' || Math.floor(new Date(w.at).getHours() / 4) === i),
-    )
-    const short = date.toLocaleDateString('en-US', { weekday: 'short' })
+    const day = onDay(workouts, date)
+    const sets = period === 'Day' ? day.filter((w) => Math.floor(new Date(w.at).getHours() / 4) === i) : day
+    const short = dateLabel(date, { weekday: 'short' })
     const label = period === 'Day' ? i * 4 + 'h' : period === 'Week' ? short : date.getDate()
     const title =
       period === 'Day'
         ? i * 4 + ':00 – ' + (i + 1) * 4 + ':00'
-        : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        : dateLabel(date, { month: 'short', day: 'numeric' })
     return { title, label, sets, n: total(sets) }
   })
   const all = days.flatMap((d) => d.sets)
-  const max = Math.max(period === 'Day' ? 1 : prefs.goal, ...days.map((d) => d.n))
+  const peak = Math.max(...days.map((d) => d.n))
+  const max = Math.max(period === 'Day' ? 1 : prefs.goal, peak)
   return (
     <section>
       <header>
@@ -336,11 +346,7 @@ export function Insights({ data: { workouts }, prefs, navigate }: Props) {
               >
                 <span
                   style={{ height: Math.max(2, (90 * n) / max) + '%' }}
-                  className={
-                    (i === selected || (selected == null && n === Math.max(...days.map((d) => d.n)))) && n
-                      ? 'lit'
-                      : ''
-                  }
+                  className={(i === selected || (selected == null && n === peak)) && n ? 'lit' : ''}
                 />
                 {(size <= 7 || i % 6 === 0 || i === 29) && <small>{label}</small>}
               </button>

@@ -85,18 +85,35 @@ export const duration = (seconds: number) =>
 export const number = (x: number) => x.toLocaleString('en-US')
 export const total = (list: Workout[]) => list.reduce((v, w) => v + w.reps, 0)
 export const best = (list: Workout[]) => list.reduce((v, w) => Math.max(v, w.reps), 0)
-export const sameDay = (at: number, date = new Date()) =>
-  new Date(at).toDateString() === date.toDateString()
+// A new array is created on every sync or save. Index it once for all calendars and reports.
+const dayIndexes = new WeakMap<Workout[], Map<number, Workout[]>>()
+const localDay = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
+export function byDay(list: Workout[]) {
+  const cached = dayIndexes.get(list)
+  if (cached) return cached
+  const days = new Map<number, Workout[]>()
+  for (const w of list) {
+    const key = localDay(new Date(w.at))
+    const sets = days.get(key)
+    if (sets) sets.push(w)
+    else days.set(key, [w])
+  }
+  dayIndexes.set(list, days)
+  return days
+}
+export const onDay = (list: Workout[], date = new Date()) => byDay(list).get(localDay(date)) ?? []
+
 export function ago(days: number) {
   const date = new Date()
   date.setDate(date.getDate() - days)
   return date
 }
 export function streak(list: Workout[]) {
-  const days = new Set(list.map((w) => new Date(w.at).toDateString()))
-  const offset = days.has(ago(0).toDateString()) ? 0 : 1
+  const days = byDay(list)
+  const today = localDay(new Date())
+  const start = days.has(today) ? today : today - 1
   let n = 0
-  while (days.has(ago(n + offset).toDateString())) n++
+  while (days.has(start - n)) n++
   return n
 }
 export const initials = (name: string) =>
@@ -106,3 +123,13 @@ export const initials = (name: string) =>
     .map((p) => Array.from(p)[0])
     .join('')
     .toUpperCase()
+
+export function snapshot(account?: Account) {
+  store('session', Boolean(account))
+  try {
+    if (account) sessionStorage.setItem('training', JSON.stringify(account))
+    else sessionStorage.removeItem('training')
+  } catch {
+    /* Browsing without storage still supports online workouts. */
+  }
+}

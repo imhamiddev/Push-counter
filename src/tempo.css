@@ -66,8 +66,8 @@ body:before {
   inset: 0;
   pointer-events: none;
   z-index: -1;
-  opacity: 0.035;
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.87' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.022;
+  background: url('./grain.png') repeat;
 }
 h1 {
   font-size: 32px;
@@ -149,9 +149,7 @@ strong {
   border-top-color: #ffffff30;
   box-shadow:
     inset 0 1px 0 #ffffff09,
-    0 20px 48px -12px #01051959;
-  -webkit-backdrop-filter: blur(30px);
-  backdrop-filter: blur(30px);
+    0 12px 26px -12px #01051950;
 }
 .card {
   border-radius: var(--radius);
@@ -196,8 +194,8 @@ button:disabled {
   background-image: linear-gradient(#fff 2%, var(--ice) 31%, var(--light) 62%, var(--deep) 108%);
 }
 .floor {
-  background: var(--blue);
-  opacity: 0.7;
+  background: radial-gradient(closest-side, var(--blue), var(--spill) 64%, transparent);
+  opacity: 0.78;
 }
 .orb {
   background:
@@ -244,7 +242,7 @@ button:disabled {
   width: 72%;
   inset: 14%;
   pointer-events: none;
-  animation: pop 0.5s var(--settle);
+  animation: pop 0.68s var(--settle);
 }
 .custom-light > .collectible {
   width: 100% !important;
@@ -296,7 +294,7 @@ button.jump,
   justify-content: center;
   flex: 1;
   padding: 20px 0;
-  animation: lift 0.32s var(--settle);
+  animation: lift 0.52s var(--settle);
 }
 .feature > p {
   max-width: 325px;
@@ -360,20 +358,18 @@ button.jump,
 .collectible:before {
   content: '';
   position: absolute;
-  inset: 72% 15% 2%;
+  inset: 55% -5% -14%;
   z-index: -1;
   border-radius: 50%;
-  background: var(--blue);
-  filter: blur(16px);
+  background: radial-gradient(closest-side, var(--blue), transparent);
   opacity: 0.48;
 }
 .feature > .collectible {
   margin-bottom: 14px;
-  animation: breathe 5s ease-in-out infinite;
+  animation: breathe 8s ease-in-out infinite;
 }
 .feature > .collectible:before {
-  inset: 87% 14% -5%;
-  filter: blur(22px);
+  inset: 72% -4% -18%;
 }
 .collection,
 .plans,
@@ -395,7 +391,6 @@ button.jump,
   position: relative;
   overflow: hidden;
   font-size: 13px;
-  animation: lift 0.28s var(--settle);
 }
 .collection button > svg {
   position: absolute;
@@ -407,8 +402,8 @@ button.jump,
 .badges .collectible,
 .mode-picker button .collectible {
   transition:
-    transform 0.28s var(--snap),
-    opacity 0.25s;
+    transform 0.44s var(--snap),
+    opacity 0.42s;
 }
 .collection button:active .collectible,
 .mode-picker button:active .collectible {
@@ -416,7 +411,6 @@ button.jump,
 }
 .locked .collectible {
   opacity: 0.42;
-  filter: saturate(0.6);
 }
 .badges,
 .mode-options {
@@ -496,7 +490,7 @@ button.jump,
 .week-keys button[aria-pressed='true'] {
   color: #050506;
   background: #fff;
-  animation: pop 0.2s var(--settle);
+  animation: pop 0.34s var(--settle);
 }
 .collection [aria-pressed='true'],
 .mode-options [aria-pressed='true'],
@@ -553,7 +547,7 @@ button.jump,
   justify-content: center;
   gap: 7px;
   text-align: center;
-  animation: lift 0.26s var(--settle);
+  animation: lift 0.44s var(--settle);
 }
 .gauge {
   width: min(235px, 31svh);
@@ -646,7 +640,8 @@ textarea {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--blue), var(--light));
-  transition: width 0.34s var(--settle);
+  transform-origin: left center;
+  transition: transform 0.56s var(--settle);
 }
 .split + .meter {
   margin-top: 10px;
@@ -741,7 +736,7 @@ textarea {
   background: #070910be;
 }
 .countdown strong {
-  animation: pop 0.4s var(--settle);
+  animation: pop 0.61s var(--settle);
 }
 .result .link {
   min-height: 40px;
@@ -854,7 +849,7 @@ textarea {
   border-radius: 8px;
   background: color-mix(in srgb, var(--light) 25%, var(--surface));
   transform-origin: bottom;
-  animation: grow 0.52s var(--settle);
+  animation: grow 0.75s var(--settle);
 }
 .mini-chart button i.high {
   background: linear-gradient(var(--light), var(--blue));
@@ -897,9 +892,9 @@ textarea {
 .choices button,
 .week-keys button {
   transition:
-    transform 0.15s,
-    background-color 0.12s,
-    color 0.12s;
+    transform 0.26s,
+    background-color 0.21s,
+    color 0.21s;
 }
 .fast-plan .mode-picker button {
   font-size: 11px;
@@ -944,14 +939,13 @@ textarea {
 }
 .aurora i {
   flex: 1;
-  background: linear-gradient(105deg, transparent 9%, #3b62fb2b 62%, #83aaff4a 100%);
-  filter: blur(3px);
+  background: linear-gradient(105deg, transparent 9%, #3b62fb2b 62%, #83aaff40 82%, transparent);
   border-radius: 100%;
 }
 .showcase > .collectible {
   position: absolute;
   transform-origin: center;
-  animation: breathe 5s ease-in-out infinite;
+  animation: breathe 8s ease-in-out infinite;
 }
 .showcase > .collectible:nth-of-type(1) {
   left: 7%;
@@ -1183,7 +1177,7 @@ textarea {
 .visual .orb .led {
   width: 33%;
   position: relative;
-  animation: shift-digit 0.25s var(--settle);
+  animation: shift-digit 0.42s var(--settle);
 }
 .visual .orb-wrap .ring {
   z-index: 1;
@@ -1194,8 +1188,8 @@ textarea {
   color: var(--ice);
 }
 .visual .floor {
-  top: 83%;
-  width: 73%;
+  top: 72%;
+  width: 103%;
 }
 .visual .echo {
   border-radius: 26%;

@@ -9,13 +9,25 @@
       name="description"
       content="Count push-ups with your camera, set a daily goal and follow your progress. Video stays on your device."
     />
+    <link rel="preload" href="/api/account" as="fetch" crossorigin />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <title>Push Counter</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="welcome">
+        <header>
+          <div class="brand">
+            <svg width="23" height="23" fill="currentColor" aria-hidden="true">
+              <use href="/tempo.svg#mark" />
+            </svg>
+            Push Counter
+          </div>
+        </header>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

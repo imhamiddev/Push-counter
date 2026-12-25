@@ -9,7 +9,14 @@ import { day } from '../src/types.ts'
 
 test('auth, required profile, idempotent workout, filters, privacy, session revocation', async () => {
   const db = await local()
-  const app = express().use('/api', api(db.query))
+  let queries = 0
+  const app = express().use(
+    '/api',
+    api((statement, args) => {
+      queries++
+      return db.query(statement, args)
+    }),
+  )
   const a = request.agent(app),
     b = request.agent(app)
   const credentials = { email: 'Person@example.com', password: 'examplepass' }
@@ -44,11 +51,17 @@ test('auth, required profile, idempotent workout, filters, privacy, session revo
     .post('/api/workouts')
     .send({ ...workout, id: randomUUID(), at: Date.now() - day * 9 })
     .expect(200)
-  assert.equal((await a.get('/api/account')).body.workouts.length, 2)
+  queries = 0
+  const restored = await a.get('/api/account').expect(200).expect('Cache-Control', 'no-store')
+  assert.equal(queries, 1)
+  assert.deepEqual(restored.body.user, user)
+  assert.equal(restored.body.workouts.length, 2)
+  assert.deepEqual(restored.body.workouts[0], { id: workout.id, at: workout.at, reps: 18, seconds: 32 })
   await b
     .post('/api/auth')
     .send({ ...credentials, email: 'second@example.org', profile: { ...profile, gym: 'Other gym' } })
     .expect(200)
+  assert.deepEqual((await b.get('/api/account')).body.workouts, [])
   await b.post('/api/workouts').send(workout).expect(403)
   await b.get('/api/leaders?scope=gym').expect(200, [])
   const ranks = (await b.get('/api/leaders')).body

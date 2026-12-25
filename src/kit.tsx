@@ -1,9 +1,10 @@
-import { useId, useState, type ReactNode } from 'react'
-import { Icon, Round, Modal } from './ui.tsx'
+import { memo, useId, useState, type ReactNode } from 'react'
+export { Led } from './ui.tsx'
+import { Icon, Round, Modal, Orb, TickRing } from './ui.tsx'
 import { lights } from './lights.ts'
-import { modes, range, type Mode } from './training.ts'
+import { modes, type Mode } from './training.ts'
 
-export function Light({
+export const Light = memo(function Light({
   name = 'Orb',
   size = 180,
   hue,
@@ -54,23 +55,40 @@ export function Light({
       {icon && <Icon name={icon + '-duo'} size={Math.round(size * 0.36)} />}
     </span>
   )
-}
+})
 
-export function Led({ text }: { text: string }) {
-  const glyphs = Array.from(text)
-  let x = 0
-  const digits = glyphs.map((v, i) => {
-    const width = v === ':' ? 26.4 : 79.2
-    const el = (
-      <use key={i} width={width} height={100} x={x} href={'/tempo.svg#led-' + (v === ':' ? 'colon' : v)} />
-    )
-    x += width
-    return el
-  })
+export function GoalOrb({
+  count,
+  goal,
+  light,
+  hue,
+}: {
+  count: number
+  goal: number
+  light: string
+  hue: string
+}) {
+  const [remaining, change] = useState(false)
+  const complete = count >= goal
+  const label = remaining ? (complete ? 'Over goal' : 'To go') : 'Daily goal'
+  const value = remaining ? Math.abs(goal - count) : Math.min(100, Math.floor((count * 100) / goal)) + '%'
   return (
-    <svg className="led" role="img" aria-label={text} viewBox={'0 0 ' + x + ' 100'}>
-      {digits}
-    </svg>
+    <Orb
+      progress={count / goal}
+      artwork={light !== 'Orb' && <Light name={light} hue={hue} size={220} />}
+      label={label + ' ' + value + '. Switch goal view.'}
+      action={() => change(!remaining)}
+      pulse={remaining ? 1 : 0}
+    >
+      {light === 'Orb' || remaining ? (
+        <>
+          <strong key={label} className="orb-value">
+            {value}
+          </strong>
+          <span>{label}</span>
+        </>
+      ) : null}
+    </Orb>
   )
 }
 
@@ -115,7 +133,7 @@ export function Meter({ v, max = 1 }: { v: number; max?: number }) {
       role="progressbar"
       aria-valuenow={Math.round(100 * Math.min(1, v / Math.max(1, max)))}
     >
-      <i style={{ width: Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100)) + '%' }} />
+      <i style={{ transform: 'scaleX(' + Math.max(0, Math.min(1, v / Math.max(1, max))) + ')' }} />
     </div>
   )
 }
@@ -142,18 +160,7 @@ export function Gauge({
 }) {
   return (
     <div className="gauge">
-      <svg viewBox="0 0 300 300" aria-hidden="true">
-        {range(80).map((i) => (
-          <path
-            key={i}
-            transform={'rotate(' + i * 4.5 + ' 150 150)'}
-            stroke={i / 80 < progress ? 'var(--light)' : '#ffffff21'}
-            strokeLinecap={dots ? 'round' : 'butt'}
-            strokeWidth={dots ? 5 : 2.4}
-            d={dots ? 'M150 8v.1' : 'M150 4v14'}
-          />
-        ))}
-      </svg>
+      <TickRing progress={progress} dots={dots} />
       {children}
     </div>
   )

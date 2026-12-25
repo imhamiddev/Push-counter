@@ -62,7 +62,13 @@ export function hosted(url: string): Query {
   const sql = neon(url)
   let ready: Promise<unknown> | undefined
   return async (statement, args = []) => {
-    // Serialize first-run schema creation across concurrent cold starts.
+    // Existing installations can serve the first request without waiting on DDL.
+    try {
+      return await sql.query(statement, args)
+    } catch (error) {
+      // Only a missing relation can trigger setup and a single retry.
+      if ((error as { code?: string }).code !== '42P01') throw error
+    }
     ready ??= sql
       .transaction([
         sql.query('SELECT pg_advisory_xact_lock(51821036)'),
@@ -104,12 +110,17 @@ export function api(query: Query) {
     },
     express.json({ limit: '10kb' }),
   )
+  // Resolve the session, profile and ordered sets in a single database round trip.
+  const accountColumns = `SELECT u.id,u.email,u.name,u.gym,u.sport,u.age,u.weight,u.listed,
+    COALESCE((SELECT json_agg(json_build_object('id',w.id,'reps',w.reps,'seconds',w.seconds,'at',w.at)
+      ORDER BY w.at DESC) FROM pc_workouts w WHERE w.uid=u.id), '[]'::json) AS workouts
+    FROM pc_users u`
+  function accountData({ workouts, ...user }: Row) {
+    return { user, workouts }
+  }
   async function account(uid: string) {
-    const [[user], sets] = await Promise.all([
-      query('SELECT id,email,name,gym,sport,age,weight,listed FROM pc_users WHERE id=$1', [uid]),
-      query('SELECT id,reps,seconds,at FROM pc_workouts WHERE uid=$1 ORDER BY at DESC', [uid]),
-    ])
-    return { user, workouts: sets.map((s) => ({ ...s, at: Number(s.at) })) }
+    const [row] = await query(accountColumns + ' WHERE u.id=$1', [uid])
+    return accountData(row)
   }
   router.get('/health', async (_req, res) => {
     await query('SELECT 1 FROM pc_users LIMIT 0')
@@ -168,6 +179,15 @@ export function api(query: Query) {
     await query('DELETE FROM pc_sessions WHERE key=$1', [token(req)])
     res.clearCookie('pc', { path: '/' }).json({ ok: true })
   })
+  router.get('/account', async (req, res) => {
+    if (!req.headers.cookie?.includes('pc=')) return fail(res, 401, 'Sign in to continue.')
+    const [row] = await query(
+      accountColumns + ' JOIN pc_sessions s ON s.uid=u.id WHERE s.key=$1 AND s.expires>$2',
+      [token(req), Date.now()],
+    )
+    if (!row) return fail(res, 401, 'Sign in to continue.')
+    res.json(accountData(row))
+  })
   router.use(async (req, res, next) => {
     if (!req.headers.cookie?.includes('pc=')) return fail(res, 401, 'Sign in to continue.')
     const [row] = await query('SELECT uid FROM pc_sessions WHERE key=$1 AND expires>$2', [
@@ -178,7 +198,6 @@ export function api(query: Query) {
     res.locals.uid = row.uid
     next()
   })
-  router.get('/account', async (_, res) => res.json(await account(res.locals.uid)))
   router.delete('/account', async (req, res) => {
     const uid = res.locals.uid
     const { password, owner } = req.body ?? {}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ago, best, duration, number, sameDay, stored, store, total } from './client.ts'
+import { ago, best, duration, number, byDay, onDay, stored, store, total } from './client.ts'
 import {
   activity,
   daily,
@@ -104,23 +104,31 @@ export function Reports({
   const entry = memos[selected]
   const [mood, feel] = useState(entry?.mood || '')
   const [note, edit] = useState(entry?.note || '')
-  const day = workouts.filter((w) => sameDay(w.at))
+  const day = onDay(workouts)
   const days = daily(workouts)
   const week = days.flatMap((d) => d.items)
   const prior = daily(workouts, 7, 7).flatMap((d) => d.items)
   const left = total(prior),
     right = total(week)
   const now = new Date()
-  const annual = workouts.filter((w) => new Date(w.at).getFullYear() === now.getFullYear())
   const yearly = page === 'year'
-  const months = range(12).map((i) => {
-    const month = new Date(now.getFullYear(), yearly ? i : now.getMonth() + i - 11, 1)
-    const items = workouts.filter((w) => {
+  const annual = yearly ? workouts.filter((w) => new Date(w.at).getFullYear() === now.getFullYear()) : []
+  const months =
+    yearly || page === 'trend'
+      ? range(12).map((i) => {
+          const month = new Date(now.getFullYear(), yearly ? i : now.getMonth() + i - 11, 1)
+          return { n: 0, label: dateLabel(month, { month: 'short' }) }
+        })
+      : []
+  if (months.length) {
+    for (const w of yearly ? annual : workouts) {
       const d = new Date(w.at)
-      return d.getMonth() === month.getMonth() && d.getFullYear() === month.getFullYear()
-    })
-    return { n: total(items), label: dateLabel(month, { month: 'short' }) }
-  })
+      const i = yearly
+        ? d.getMonth()
+        : 11 + (d.getFullYear() - now.getFullYear()) * 12 + d.getMonth() - now.getMonth()
+      if (months[i]) months[i].n += w.reps
+    }
+  }
   const report = yearly ? annual : week
   const dates = yearly ? String(now.getFullYear()) : dateLabel(ago(6)) + ' – ' + dateLabel(now)
   const title =
@@ -129,16 +137,19 @@ export function Reports({
   const nums: [number | string, string][] = [
     [report.length, 'Sets'],
     [number(best(report)), 'Best set'],
-    [measures(report).days, 'Active days'],
+    [byDay(report).size, 'Active days'],
   ]
   const weekday = days.map((d) => dateLabel(d.date, { weekday: 'short' }))
   const buckets = range(6).map((i) => day.filter((w) => Math.floor(new Date(w.at).getHours() / 4) === i))
   const hours = range(24).map((i) => total(week.filter((w) => new Date(w.at).getHours() === i)))
   const peak = hours.indexOf(Math.max(...hours))
-  const byMode = Object.entries(modes).map(([k, m]) => ({
-    ...m,
-    sets: workouts.filter((w) => (memos[w.id]?.mode ?? 'free') === k),
-  }))
+  const byMode =
+    page !== 'breakdown'
+      ? []
+      : Object.entries(modes).map(([k, m]) => ({
+          ...m,
+          sets: workouts.filter((w) => (memos[w.id]?.mode ?? 'free') === k),
+        }))
   const previous =
     page === 'reports'
       ? 'insights'

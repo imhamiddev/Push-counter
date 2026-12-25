@@ -20,9 +20,8 @@ function skeleton(ctx: CanvasRenderingContext2D, p: Point[], cue: Hint) {
   const ready = cue === 'down' || cue === 'counted'
   ctx.strokeStyle = ready ? '#91efca' : cue === 'up' ? '#9cc2ff' : '#ffcd87'
   ctx.lineWidth = Math.max(2, w / 240)
-  ctx.shadowBlur = 6
-  ctx.shadowColor = ctx.strokeStyle
   ctx.lineCap = 'round'
+  ctx.beginPath()
   for (const [a, b] of [
     [11, 12],
     [11, 13],
@@ -31,18 +30,18 @@ function skeleton(ctx: CanvasRenderingContext2D, p: Point[], cue: Hint) {
     [14, 16],
   ]) {
     if (!valid(a) || !valid(b)) continue
-    ctx.beginPath()
     ctx.moveTo(p[a].x * w, p[a].y * h)
     ctx.lineTo(p[b].x * w, p[b].y * h)
-    ctx.stroke()
   }
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.fillStyle = 'white'
   for (let i = 11; i <= 16; i++)
     if (valid(i)) {
-      ctx.beginPath()
-      ctx.fillStyle = 'white'
+      ctx.moveTo(p[i].x * w + ctx.lineWidth * 1.65, p[i].y * h)
       ctx.arc(p[i].x * w, p[i].y * h, ctx.lineWidth * 1.65, 0, Math.PI * 2)
-      ctx.fill()
     }
+  ctx.fill()
 }
 
 export function track(
@@ -63,6 +62,8 @@ export function track(
   const ctx = overlay.getContext('2d')!
   let id = 0,
     last = -Infinity,
+    lastLight = -Infinity,
+    warning: Hint | null = null,
     time = -1,
     pending: Hint = 'empty',
     since = 0
@@ -79,8 +80,12 @@ export function track(
         overlay.width = w
         overlay.height = h
       }
-      light.drawImage(video, 0, 0, 32, 24)
-      const warning = lighting(light.getImageData(0, 0, 32, 24).data, 32, 24)
+      // Read pixels for lighting less often, without slowing pose sampling.
+      if (now - lastLight >= 250) {
+        light.drawImage(video, 0, 0, 32, 24)
+        warning = lighting(light.getImageData(0, 0, 32, 24).data, 32, 24)
+        lastLight = now
+      }
       const result = model.detectForVideo(video, now)
       const p = result.landmarks[0] ?? []
       const frame = measure(p, result.worldLandmarks[0] ?? [], w / h, mirror)

@@ -290,11 +290,9 @@ small {
   z-index: 0;
 }
 .floor {
-  top: 73%;
-  width: 61%;
-  height: 17%;
-  background: #2f6bffba;
-  filter: blur(8cqw);
+  top: 60%;
+  width: 93%;
+  height: 43%;
   border-radius: 50%;
   z-index: -1;
 }
@@ -569,7 +567,8 @@ nav:before {
   padding: 4px;
   height: 64px;
   border-radius: 32px;
-  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(15px);
+  backdrop-filter: blur(15px);
   background-color: #ffffff15;
 }
 .nav-glass button {

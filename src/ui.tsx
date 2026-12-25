@@ -1,5 +1,13 @@
-import { Light, Led } from './kit.tsx'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
+import {
+  memo,
+  useMemo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type PointerEvent,
+} from 'react'
 
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {
   return (
@@ -53,8 +61,15 @@ export function Modal({
       finish()
       return
     }
-    const timer = window.setTimeout(finish, 155)
-    return () => window.clearTimeout(timer)
+    const end = (event: AnimationEvent) => {
+      if (event.target === dialog && event.animationName === 'slide-away') finish()
+    }
+    dialog.addEventListener('animationend', end)
+    const timer = window.setTimeout(finish, 350)
+    return () => {
+      dialog.removeEventListener('animationend', end)
+      window.clearTimeout(timer)
+    }
   }, [open])
   if (!open && !present) return null
   return (
@@ -193,24 +208,61 @@ export function Burst({ large = false }: { large?: boolean }) {
   )
 }
 
+// Draw each colour in one path so the dial can fade in as a single layer.
+export const TickRing = memo(function TickRing({
+  progress,
+  dial = false,
+  dots = false,
+}: {
+  progress: number
+  dial?: boolean
+  dots?: boolean
+}) {
+  const count = dial ? 72 : 80
+  const center = dial ? 155 : 150
+  const ticks = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => {
+        const angle = (2 * Math.PI * i) / count
+        const point = (r: number) =>
+          (center + r * Math.sin(angle)).toFixed(2) + ' ' + (center - r * Math.cos(angle)).toFixed(2)
+        const radius = center - (dots ? 8 : dial ? 5 : 4)
+        return 'M' + point(radius) + 'L' + point(radius - (dots ? 0.1 : 14))
+      }),
+    [center, count, dots, dial],
+  )
+  const active = Math.max(0, Math.min(1, progress)) * count
+  const n = dial ? Math.round(active) : Math.ceil(active)
+  return (
+    <svg
+      className={dial ? 'ring' : undefined}
+      viewBox={dial ? '0 0 310 310' : '0 0 300 300'}
+      aria-hidden="true"
+      fill="none"
+      strokeLinecap={dots ? 'round' : 'butt'}
+      strokeWidth={dots ? 5 : 2.4}
+    >
+      {n < count && <path stroke="#ffffff21" d={ticks.slice(n).join('')} />}
+      {n > 0 && <path className="tick" stroke="var(--light)" d={ticks.slice(0, n).join('')} />}
+    </svg>
+  )
+})
+
 export function Orb({
   progress,
   children,
   label,
   action,
   pulse = 0,
-  light = 'Orb',
-  hue = 'Ocean',
+  artwork,
 }: {
   progress: number
   children: ReactNode
   label: string
   action: () => void
   pulse?: number
-  light?: string
-  hue?: string
+  artwork?: ReactNode
 }) {
-  const ticks = Math.round(Math.min(1, progress) * 72)
   const glint = useRef<HTMLElement>(null)
   function moveLight(event: PointerEvent<HTMLButtonElement>) {
     if (reduced() || !glint.current) return
@@ -229,25 +281,9 @@ export function Orb({
       data-full={progress >= 1}
     >
       <span className="floor" />
-      <svg className="ring" viewBox="0 0 310 310" aria-hidden="true">
-        {Array.from({ length: 72 }, (_, i) => (
-          <g key={i} transform={'rotate(' + 5 * i + ' 155 155)'}>
-            <path d="M155 5V19" stroke="#ffffff21" strokeWidth="2.4" />
-            <path
-              className="tick"
-              d="M155 5V19"
-              strokeWidth="2.4"
-              style={{ opacity: i < ticks ? 1 : 0, animationDelay: i * 6 + 'ms' }}
-            />
-          </g>
-        ))}
-      </svg>
-      {light !== 'Orb' ? (
-        <span className="custom-light">
-          <Light name={light} hue={hue} size={220} />
-        </span>
-      ) : null}
-      <span className={light === 'Orb' ? 'orb' : 'orb clear-orb'} aria-hidden="true">
+      <TickRing progress={progress} dial />
+      {artwork && <span className="custom-light">{artwork}</span>}
+      <span className={artwork ? 'orb clear-orb' : 'orb'} aria-hidden="true">
         <i className="liquid">
           <i />
           <b ref={glint} />
@@ -260,12 +296,30 @@ export function Orb({
   )
 }
 
+export function Led({ text }: { text: string }) {
+  const glyphs = Array.from(text)
+  let x = 0
+  const digits = glyphs.map((v, i) => {
+    const width = v === ':' ? 26.4 : 79.2
+    const el = (
+      <use key={i} width={width} height={100} x={x} href={'/tempo.svg#led-' + (v === ':' ? 'colon' : v)} />
+    )
+    x += width
+    return el
+  })
+  return (
+    <svg className="led" role="img" aria-label={text} viewBox={'0 0 ' + x + ' 100'}>
+      {digits}
+    </svg>
+  )
+}
+
 export function DemoOrb() {
   const [count, setCount] = useState(() => (reduced() ? 24 : 22))
   const [manual, setManual] = useState(false)
   useEffect(() => {
     if (manual || count >= 24 || reduced()) return
-    const id = setTimeout(() => setCount((n) => n + 1), count === 22 ? 1080 : 1360)
+    const id = setTimeout(() => setCount((n) => n + 1), count === 22 ? 1650 : 1950)
     return () => clearTimeout(id)
   }, [count, manual])
   return (
@@ -280,42 +334,6 @@ export function DemoOrb() {
     >
       <Led key={count} text={String(count).padStart(2, '0')} />
       <span>{count === 30 ? 'GOAL REACHED' : 'PUSH-UPS'}</span>
-    </Orb>
-  )
-}
-
-export function GoalOrb({
-  count,
-  goal,
-  light,
-  hue,
-}: {
-  count: number
-  goal: number
-  light: string
-  hue: string
-}) {
-  const [remaining, change] = useState(false)
-  const complete = count >= goal
-  const label = remaining ? (complete ? 'Over goal' : 'To go') : 'Daily goal'
-  const value = remaining ? Math.abs(goal - count) : Math.min(100, Math.floor((count * 100) / goal)) + '%'
-  return (
-    <Orb
-      progress={count / goal}
-      light={light}
-      hue={hue}
-      label={label + ' ' + value + '. Switch goal view.'}
-      action={() => change(!remaining)}
-      pulse={remaining ? 1 : 0}
-    >
-      {light === 'Orb' || remaining ? (
-        <>
-          <strong key={label} className="orb-value">
-            {value}
-          </strong>
-          <span>{label}</span>
-        </>
-      ) : null}
     </Orb>
   )
 }

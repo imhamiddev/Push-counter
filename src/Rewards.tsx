@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ago, number, sameDay, total } from './client.ts'
+import { ago, number, onDay, total } from './client.ts'
 import { Head, Light, Jump, Gauge, Choices, Share, Meter } from './kit.tsx'
 import {
   challengeDays,
@@ -33,7 +33,7 @@ export function Calendar({
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
   const days = range(count).map((i) => {
     const date = new Date(month.getFullYear(), month.getMonth(), i + 1)
-    const items = sets.filter((w) => sameDay(w.at, date))
+    const items = onDay(sets, date)
     return { date, n: total(items), items }
   })
   const active = selected == null ? undefined : days[selected]
@@ -301,8 +301,8 @@ export function Rewards({
             {range(7).map((i) => {
               const d = ago(6 - i)
               return (
-                <span key={i} className={workouts.some((w) => sameDay(w.at, d)) ? 'lit' : ''}>
-                  <Icon name={workouts.some((w) => sameDay(w.at, d)) ? 'flame-fill' : 'dots'} />
+                <span key={i} className={onDay(workouts, d).length ? 'lit' : ''}>
+                  <Icon name={onDay(workouts, d).length ? 'flame-fill' : 'dots'} />
                   {weekday[dayIndex(d)]}
                 </span>
               )

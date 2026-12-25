@@ -54,7 +54,7 @@ Use HTTPS on a phone. To install, open Safari’s Share menu on iPhone or Chrome
 
 - Passwords are salted and hashed with scrypt. Sessions use HTTP-only cookies. Authentication uses email as an identifier and does not verify mailbox ownership or send reset emails.
 - The leaderboard is opt-in. Other signed-in members can see a listed member’s name, gym and total. Totals come from the client and are intended for informal competition.
-- The production service worker caches the app, fonts, model and WebAssembly. API responses bypass it. A signed-in tab can continue training offline after caching. A session snapshot lives in session storage. Unsynced sets are queued by account on the device and retried with the same IDs on reconnect. First sign-in, profile changes and live ranks require connectivity.
+- The production service worker caches the app and fonts at installation. Opening workout instructions online prepares the model and WebAssembly for offline use. They have a separate cache that survives interface updates. API responses bypass it. A signed-in tab can continue training offline after caching. A session snapshot lives in session storage. Unsynced sets are queued by account on the device and retried with the same IDs on reconnect. First sign-in, profile changes and live ranks require connectivity.
 - Camera preferences, goals, plans, challenge start, workout modes, reflections and appearance are local to the account in this browser. Sets recorded elsewhere appear as Open set when a mode is unavailable.
 - **Settings → Privacy & data** exports a JSON file with the profile, workouts and local information. Account deletion requires the current password and removes the account, sessions and synced sets as well as local account data in this browser.
 
