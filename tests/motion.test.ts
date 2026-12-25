@@ -1,0 +1,98 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Counter, measure, lighting, type Point } from '../src/motion.ts'
+
+function frame(depth = 0) {
+  return {
+    angle: 165 - depth * 64,
+    shoulder: 0.31 + 0.2 * depth,
+    width: 0.36,
+    wrist: 0.75,
+    height: 0.44 - 0.2 * depth,
+  }
+}
+function session(fps = 15) {
+  const c = new Counter()
+  let t = 1
+  const pause = (ms: number, d = 0) => {
+    for (let i = 0; i < Math.round((fps * ms) / 1000); i++) c.update(frame(d), (t += 1000 / fps))
+  }
+  const cycle = (duration: number, depth = 1) => {
+    const count = Math.round((duration * fps) / 1000)
+    for (let i = 0; i < count; i++)
+      c.update(frame(((1 - Math.cos((2 * Math.PI * i) / count)) * depth) / 2), (t += 1000 / fps))
+  }
+  const gap = () => {
+    t += 900
+  }
+  return { c, pause, cycle, gap }
+}
+
+test('complete frontal cycles at different frame rates, including moderate depth', () => {
+  for (const fps of [8, 12, 24, 30]) {
+    const { c, pause, cycle } = session(fps)
+    pause(600)
+    for (const duration of [1600, 1300, 1100, 2100, 1800]) cycle(duration, duration === 1800 ? 0.62 : 1)
+    pause(400)
+    assert.equal(c.reps, 5, String(fps))
+  }
+})
+test('rest, tremors, partial dips and long dropouts cannot add reps', () => {
+  const { c, pause, cycle, gap } = session()
+  pause(1700, 1)
+  pause(1000)
+  for (let i = 0; i < 8; i++) cycle(1200, 0.2)
+  pause(900, 1)
+  gap()
+  pause(1000)
+  assert.equal(c.reps, 0)
+  pause(2500, 1)
+  assert.equal(c.reps, 0)
+  pause(1000)
+  assert.equal(c.reps, 1)
+  pause(500, 1)
+  c.reset()
+  pause(700)
+  assert.equal(c.reps, 1)
+})
+test('lighting and phone alignment cues', () => {
+  assert.equal(lighting(new Uint8ClampedArray(128), 8, 4), 'dark')
+  assert.equal(lighting(new Uint8ClampedArray(128).fill(255), 8, 4), 'glare')
+  assert.equal(lighting(new Uint8ClampedArray(128).fill(127), 8, 4), null)
+  assert.equal(measure([], [], 1).hint, 'empty')
+  const p: Point[] = []
+  p[11] = { x: 0.3, y: 0.32 }
+  p[12] = { x: 0.7, y: 0.32 }
+  p[13] = { x: 0.3, y: 0.5 }
+  p[15] = { x: 0.3, y: 0.7 }
+  assert.equal(measure(p, [], 1).sample?.angle, 180)
+  p[23] = { x: 0.4, y: 0.75 }
+  assert.equal(measure(p, [], 1).hint, 'stand')
+  p[12].y = 0.62
+  assert.equal(measure(p, [], 1).hint, 'tilt')
+})
+test('moving straight arms or bending elbows alone is insufficient', () => {
+  const c = new Counter()
+  for (let t = 0; t < 4000; t += 66) {
+    const sample = frame(t > 700 && t < 1900 ? 1 : 0)
+    sample.angle = t > 2300 && t < 3400 ? 90 : 165
+    c.update(sample, t)
+  }
+  assert.equal(c.reps, 0)
+})
+
+test('wide frames and small shifts in the top position after a deep rep', () => {
+  const p: Point[] = []
+  p[11] = { x: 0.45, y: 0.3 }
+  p[12] = { x: 0.55, y: 0.3 }
+  p[13] = { x: 0.43, y: 0.45 }
+  p[15] = { x: 0.43, y: 0.6 }
+  assert.ok(measure(p, [], 16 / 9).sample)
+  const c = new Counter()
+  for (let t = 0; t < 3300; t += 67) {
+    const bottom = (t > 700 && t < 1300) || (t > 2100 && t < 2700)
+    const offset = t > 1300 ? 0.08 : 0
+    c.update(bottom ? frame(1.5) : { ...frame(), shoulder: 0.31 + offset, height: 0.44 - offset }, t)
+  }
+  assert.equal(c.reps, 2)
+})
