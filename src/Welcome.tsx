@@ -160,7 +160,13 @@ export function ProfileForm({ initial, save, busy }: FormProps) {
   )
 }
 
-export function Auth({ done, back }: { done: (account: Account) => void; back: () => void }) {
+export function Auth({
+  done,
+  back,
+}: {
+  done: (account: Account, created: boolean) => void
+  back: () => void
+}) {
   const [profile, setProfile] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -173,7 +179,7 @@ export function Auth({ done, back }: { done: (account: Account) => void; back: (
     try {
       const answer = await api<Account | { needsProfile: true }>('auth', { email, password, profile: data })
       if ('needsProfile' in answer) setProfile(true)
-      else done(answer)
+      else done(answer, !!data)
     } catch (e) {
       setError(message(e))
     } finally {

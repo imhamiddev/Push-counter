@@ -1,3 +1,4 @@
+import { Light, Led } from './kit.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
 
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {
@@ -158,7 +159,19 @@ export function reduced() {
 export function Score({ value }: { value: number }) {
   const text = value.toLocaleString('en-US')
   return (
-    <div className="score" role="img" aria-label={text}>
+    <div
+      className="score"
+      role="img"
+      aria-label={text}
+      style={
+        text.length > 5
+          ? {
+              fontSize:
+                'min(' + Math.floor(130 / text.length) + 'vw, ' + Math.floor(520 / text.length) + 'px)',
+            }
+          : undefined
+      }
+    >
       {Array.from(text, (char, i) => (
         <span className="digit-window" aria-hidden="true" key={text.length - i}>
           <span className="gradient" key={char}>
@@ -186,16 +199,20 @@ export function Orb({
   label,
   action,
   pulse = 0,
+  light = 'Orb',
+  hue = 'Ocean',
 }: {
   progress: number
   children: ReactNode
   label: string
   action: () => void
   pulse?: number
+  light?: string
+  hue?: string
 }) {
   const ticks = Math.round(Math.min(1, progress) * 72)
   const glint = useRef<HTMLElement>(null)
-  function light(event: PointerEvent<HTMLButtonElement>) {
+  function moveLight(event: PointerEvent<HTMLButtonElement>) {
     if (reduced() || !glint.current) return
     const box = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - box.left) / box.width - 0.5
@@ -206,8 +223,8 @@ export function Orb({
     <button
       className="orb-wrap"
       aria-label={label}
-      onPointerMove={light}
-      onPointerDown={light}
+      onPointerMove={moveLight}
+      onPointerDown={moveLight}
       onClick={action}
       data-full={progress >= 1}
     >
@@ -225,7 +242,12 @@ export function Orb({
           </g>
         ))}
       </svg>
-      <span className="orb" aria-hidden="true">
+      {light !== 'Orb' ? (
+        <span className="custom-light">
+          <Light name={light} hue={hue} size={220} />
+        </span>
+      ) : null}
+      <span className={light === 'Orb' ? 'orb' : 'orb clear-orb'} aria-hidden="true">
         <i className="liquid">
           <i />
           <b ref={glint} />
@@ -235,48 +257,6 @@ export function Orb({
       {pulse > 0 && <span key={pulse} className="echo" aria-hidden="true" />}
       {progress >= 1 && <Burst large />}
     </button>
-  )
-}
-
-// Five columns of seven pixels per numeral, matching Tempo's focus timer.
-const glyphs = [
-  '11111 10001 10001 10001 10001 10001 11111',
-  '00100 01100 00100 00100 00100 00100 11111',
-  '11111 00001 00001 11111 10000 10000 11111',
-  '11111 00001 00001 01111 00001 00001 11111',
-  '10010 10010 10010 11111 00010 00010 00010',
-  '11111 10000 10000 11111 00001 00001 11111',
-  '11111 10000 10000 11111 10001 10001 11111',
-  '11111 00001 00010 00100 01000 01000 01000',
-  '11111 10001 10001 11111 10001 10001 11111',
-  '11111 10001 10001 11111 00001 00001 11111',
-]
-function DemoDigits({ value }: { value: number }) {
-  return (
-    <svg viewBox="0 0 120 74" className="digits">
-      {Array.from(String(value).padStart(2, '0'), (digit, col) => (
-        <g key={col + digit}>
-          {glyphs[+digit]
-            .split(' ')
-            .map((line, i) =>
-              Array.from(
-                line,
-                (v, j) =>
-                  v === '1' && (
-                    <rect
-                      key={i * 5 + j}
-                      x={j * 10 + 4 + col * 65}
-                      y={i * 10 + 3}
-                      width={7}
-                      height={7}
-                      rx="1"
-                    />
-                  ),
-              ),
-            )}
-        </g>
-      ))}
-    </svg>
   )
 }
 
@@ -298,13 +278,23 @@ export function DemoOrb() {
         setCount((n) => (n === 30 ? 1 : n + 1))
       }}
     >
-      <DemoDigits value={count} />
+      <Led key={count} text={String(count).padStart(2, '0')} />
       <span>{count === 30 ? 'GOAL REACHED' : 'PUSH-UPS'}</span>
     </Orb>
   )
 }
 
-export function GoalOrb({ count, goal }: { count: number; goal: number }) {
+export function GoalOrb({
+  count,
+  goal,
+  light,
+  hue,
+}: {
+  count: number
+  goal: number
+  light: string
+  hue: string
+}) {
   const [remaining, change] = useState(false)
   const complete = count >= goal
   const label = remaining ? (complete ? 'Over goal' : 'To go') : 'Daily goal'
@@ -312,14 +302,20 @@ export function GoalOrb({ count, goal }: { count: number; goal: number }) {
   return (
     <Orb
       progress={count / goal}
+      light={light}
+      hue={hue}
       label={label + ' ' + value + '. Switch goal view.'}
       action={() => change(!remaining)}
       pulse={remaining ? 1 : 0}
     >
-      <strong key={label} className="orb-value">
-        {value}
-      </strong>
-      <span>{label}</span>
+      {light === 'Orb' || remaining ? (
+        <>
+          <strong key={label} className="orb-value">
+            {value}
+          </strong>
+          <span>{label}</span>
+        </>
+      ) : null}
     </Orb>
   )
 }

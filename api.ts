@@ -179,6 +179,20 @@ export function api(query: Query) {
     next()
   })
   router.get('/account', async (_, res) => res.json(await account(res.locals.uid)))
+  router.delete('/account', async (req, res) => {
+    const uid = res.locals.uid
+    const { password, owner } = req.body ?? {}
+    if (owner !== uid || typeof password !== 'string' || password.length < 8 || password.length > 128)
+      return fail(res, 400, 'Confirm the account and enter your password.')
+    const [row] = await query('SELECT email,salt,hash FROM pc_users WHERE id=$1', [uid])
+    if (!row) return fail(res, 401, 'Sign in to continue.')
+    if (await limited(req.ip ?? 'unknown', String(row.email)))
+      return fail(res, 429, 'Too many attempts. Try again in ten minutes.')
+    if (!timingSafeEqual(await derive(password, String(row.salt)), Buffer.from(String(row.hash), 'hex')))
+      return fail(res, 403, 'Incorrect password. Your account is unchanged.')
+    await query('DELETE FROM pc_users WHERE id=$1', [uid])
+    res.clearCookie('pc', { path: '/' }).json({ ok: true })
+  })
   router.put('/profile', async (req, res) => {
     const p = profile(req.body ?? {})
     if (!p) return fail(res, 400, 'Check your name, age, gym, sport and weight.')

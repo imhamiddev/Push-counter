@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { Landing, Auth } from './Welcome.tsx'
-import { Home, Insights, Leaders, Nav, ProfilePage, Settings, type Page } from './Pages.tsx'
+import { Home, Insights, Leaders, Nav, ProfilePage, Settings } from './Pages.tsx'
 import { Session } from './Session.tsx'
 import { Brand, Icon } from './ui.tsx'
 import {
@@ -19,10 +19,51 @@ import {
 import type { Account, Profile, Workout } from './types.ts'
 import './styles.css'
 import './interaction.css'
+import './tempo.css'
+import { Modes, Routines, Setup } from './Coach.tsx'
+import { PreferencesPage, Plus } from './Extras.tsx'
+import { Reports } from './Reports.tsx'
+import { Rewards } from './Rewards.tsx'
+import { getLights, memoKey, nextRoutine, openSet, type Memo, type Plan, type Page } from './training.ts'
 
 document.documentElement.dataset.motion = stored('reduceMotion', false) ? 'reduce' : 'full'
 
-const pages = { home: Home, insights: Insights, leaders: Leaders, profile: ProfilePage, settings: Settings }
+const pages = {
+  home: Home,
+  insights: Insights,
+  leaders: Leaders,
+  profile: ProfilePage,
+  settings: Settings,
+  modes: Modes,
+  routines: Routines,
+  setup: Setup,
+  plus: Plus,
+  appearance: PreferencesPage,
+  notices: PreferencesPage,
+  privacy: PreferencesPage,
+  help: PreferencesPage,
+  widgets: PreferencesPage,
+  streak: Rewards,
+  calendar: Rewards,
+  achievements: Rewards,
+  level: Rewards,
+  challenge: Rewards,
+  collection: Rewards,
+  light: Rewards,
+  rarity: Rewards,
+  unlock: Rewards,
+  reports: Reports,
+  goal: Reports,
+  weekly: Reports,
+  year: Reports,
+  trend: Reports,
+  history: Reports,
+  compare: Reports,
+  activity: Reports,
+  performance: Reports,
+  breakdown: Reports,
+  reflection: Reports,
+} satisfies Record<Page, unknown>
 const route = () => location.hash.slice(1)
 function snapshot(account?: Account) {
   try {
@@ -50,6 +91,7 @@ function App() {
   }, [notice])
   const [prefs, setPrefs] = useState<Preferences>(defaults)
   const [working, setWorking] = useState(false)
+  const [training, setTraining] = useState<Plan>(openSet)
   const [offline, setOffline] = useState(false)
   const [pending, setPending] = useState(0)
   const id = account?.user.id
@@ -62,7 +104,7 @@ function App() {
     const value = merge(data)
     snapshot(value)
     setAccount(value)
-    setPrefs(stored('prefs/' + data.user.id, defaults))
+    setPrefs({ ...defaults, ...stored('prefs/' + data.user.id, defaults) })
     setPending(queue(data.user.id).length)
   }
   useEffect(() => {
@@ -130,6 +172,33 @@ function App() {
       window.removeEventListener('offline', disconnected)
     }
   }, [id, pending, working])
+  useEffect(() => {
+    document.documentElement.dataset.hue = id ? prefs.hue : 'Ocean'
+    document.documentElement.dataset.grain = String(id ? prefs.grain : true)
+  }, [id, prefs.hue, prefs.grain])
+  useEffect(() => {
+    if (!id || working) return
+    const check = () => {
+      if (document.hidden) return
+      const now = new Date()
+      const next = prefs.reminders ? nextRoutine(prefs.routines, now) : undefined
+      const scheduled = next && +next.date - +now <= 600000
+      const weekly = prefs.weekAlert && now.getDay() === 0
+      if (!scheduled && !weekly) return
+      const key = 'reminder/' + id + '/' + (scheduled ? 'plan' : 'weekly')
+      const when = scheduled ? String(+next.date) : now.toDateString()
+      if (stored(key, '') === when) return
+      notify(
+        scheduled
+          ? next.routine.name + ' · ' + next.routine.time
+          : 'Your weekly report is ready in Insights.',
+      )
+      store(key, when)
+    }
+    check()
+    const timer = setInterval(check, 30000)
+    return () => clearInterval(timer)
+  }, [id, prefs, working])
   if (account === undefined)
     return (
       <div className="loading">
@@ -140,10 +209,10 @@ function App() {
     return path === 'auth' ? (
       <Auth
         back={() => navigate('')}
-        done={(data) => {
+        done={(data, created) => {
           restore(data)
           setOffline(false)
-          navigate('home')
+          navigate(created ? 'setup' : 'home')
         }}
       />
     ) : (
@@ -152,7 +221,9 @@ function App() {
   const uid = account.user.id
   const page = Object.hasOwn(pages, path) ? (path as Page) : 'home'
   const View = pages[page]
-  const start = () => {
+  const start = () => train(prefs.plan)
+  const train = (plan: Plan) => {
+    setTraining(plan)
     setWorking(true)
     window.scrollTo(0, 0)
   }
@@ -160,15 +231,25 @@ function App() {
     setWorking(false)
     navigate('home')
   }
-  async function save(set: Workout) {
+  async function save(set: Workout, mood: string, note: string) {
     const saved = store('queue/' + uid, [...queue(uid), set])
     if (!saved) await api('workouts', { ...set, owner: uid })
     const data = { user: account!.user, workouts: [set, ...account!.workouts] }
+    const key = memoKey(uid)
+    const notes = stored<Record<string, Memo>>(key, {})
+    const savedMemo = store(key, { ...notes, [set.id]: { mood, note, mode: training.mode } })
     snapshot(data)
     setAccount(data)
     setPending(queue(uid).length)
-    notify(set.reps + ' push-up' + (set.reps === 1 ? '' : 's') + ' saved')
-    exit()
+    notify(
+      savedMemo
+        ? set.reps + ' push-up' + (set.reps === 1 ? '' : 's') + ' saved'
+        : 'Set saved. Could not store notes locally.',
+    )
+    const before = getLights(account!.workouts, prefs.challenge)
+    const earned = getLights(data.workouts, prefs.challenge).some((l, i) => l.earned && !before[i].earned)
+    setWorking(false)
+    navigate(earned ? 'unlock' : 'home')
   }
   async function saveProfile(profile: Profile) {
     restore(await api<Account>('profile', profile, 'PUT'))
@@ -185,11 +266,32 @@ function App() {
     setAccount(null)
     navigate('')
   }
+  async function erase(password: string) {
+    await api('account', { password, owner: uid }, 'DELETE')
+    for (const key of [
+      memoKey(uid),
+      'prefs/' + uid,
+      'queue/' + uid,
+      'reminder/' + uid + '/plan',
+      'reminder/' + uid + '/weekly',
+    ]) {
+      try {
+        localStorage.removeItem('pc:' + key)
+      } catch {
+        /* Storage is disabled. */
+      }
+    }
+    snapshot()
+    setAccount(null)
+    setPending(0)
+    navigate('')
+  }
   if (working)
     return (
       <Session
         today={account.workouts.filter((w) => sameDay(w.at)).reduce((n, w) => n + w.reps, 0)}
         prefs={prefs}
+        plan={training}
         exit={exit}
         save={save}
       />
@@ -210,8 +312,24 @@ function App() {
           {notice}
         </div>
       )}
-      <View {...{ navigate, start, data: account, prefs, update, saveProfile, logout }} />
-      <Nav page={page} navigate={navigate} start={start} />
+      <View
+        {...{
+          page,
+          navigate,
+          start,
+          train,
+          data: account,
+          prefs,
+          update,
+          saveProfile,
+          logout,
+          notice: notify,
+          erase,
+        }}
+      />
+      {['home', 'leaders', 'insights', 'profile', 'settings'].includes(page) && (
+        <Nav page={page} navigate={navigate} train={train} prefs={prefs} />
+      )}
     </main>
   )
 }

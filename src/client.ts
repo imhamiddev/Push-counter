@@ -1,4 +1,5 @@
 import type { Account, Workout } from './types.ts'
+import type { Plan, Routine } from './training.ts'
 export class ApiError extends Error {
   status: number
   constructor(message: string, status: number) {
@@ -40,7 +41,25 @@ export function store(key: string, value: unknown) {
     return false
   }
 }
-export const defaults = { goal: 30, sound: true, joints: true, front: true }
+export const defaults = {
+  goal: 30,
+  sound: true,
+  joints: true,
+  front: true,
+  hue: 'Ocean',
+  light: 'Orb',
+  grain: true,
+  challenge: 0,
+  goalAlert: true,
+  halfway: true,
+  reminders: false,
+  weekAlert: false,
+  plan: { mode: 'free', reps: 10, seconds: 60, rounds: 3, rest: 30 } as Plan,
+  routines: [] as Routine[],
+  widget: 'Next set',
+  intent: 'Consistency',
+  countdown: false,
+}
 export type Preferences = typeof defaults
 export const queue = (uid: string) => stored<Workout[]>('queue/' + uid, [])
 export const merge = (a: Account) => {

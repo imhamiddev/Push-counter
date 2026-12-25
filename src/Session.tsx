@@ -4,9 +4,18 @@ import { Counter, tips, type Hint } from './motion.ts'
 import type { Workout } from './types.ts'
 import { duration, message, type Preferences } from './client.ts'
 import { Icon, Round, Stats, Steps, Score, Burst, Modal } from './ui.tsx'
+import { Led, Light, Choices, Meter } from './kit.tsx'
+import { modes, describe, xpFor, type Plan } from './training.ts'
 
-type Stage = 'instructions' | 'loading' | 'live' | 'paused' | 'error' | 'result'
-type Props = { today: number; prefs: Preferences; exit: () => void; save: (set: Workout) => Promise<void> }
+type Stage =
+  'instructions' | 'loading' | 'live' | 'paused' | 'error' | 'result' | 'rest' | 'empty' | 'reflection'
+type Props = {
+  today: number
+  prefs: Preferences
+  plan: Plan
+  exit: () => void
+  save: (set: Workout, mood: string, note: string) => Promise<void>
+}
 function beep(audio: AudioContext | null) {
   if (!audio || audio.state !== 'running') return
   const osc = audio.createOscillator(),
@@ -21,7 +30,15 @@ function beep(audio: AudioContext | null) {
   osc.start()
   osc.stop(t + 0.14)
 }
-export function Session({ prefs, exit, save, today }: Props) {
+export function Session({ prefs, exit, save, today, plan }: Props) {
+  const [mood, feel] = useState('')
+  const [note, edit] = useState('')
+  const [round, setRound] = useState(1)
+  const [rest, restFor] = useState(0)
+  const [lead, leadFor] = useState(0)
+  const timed = plan.mode === 'timed'
+  const rounds = plan.mode === 'rounds'
+  const target = rounds ? plan.reps * plan.rounds : plan.reps
   const [discard, askDiscard] = useState(false)
   const [stage, setStage] = useState<Stage>('instructions')
   const [front, setFront] = useState(prefs.front)
@@ -50,6 +67,7 @@ export function Session({ prefs, exit, save, today }: Props) {
     setError('')
     setCue('empty')
     setAdvice(undefined)
+    leadFor(0)
     if (prefs.sound && window.AudioContext)
       try {
         audio.current ??= new AudioContext()
@@ -67,6 +85,7 @@ export function Session({ prefs, exit, save, today }: Props) {
       stream: MediaStream | undefined,
       model: Awaited<ReturnType<typeof makeTracker>> | undefined
     let stop: undefined | (() => void), wake: WakeLockSentinel | undefined
+    let startAt = 0
     const clock = watch.current
     const c = counter.current
     const v = video.current!
@@ -118,6 +137,8 @@ export function Session({ prefs, exit, save, today }: Props) {
           })
           .catch(() => {})
         setStage('live')
+        startAt = performance.now() + (prefs.countdown ? 3000 : 0)
+        if (prefs.countdown) leadFor(3)
         let lastCount = c.reps
         stop = track(
           v,
@@ -137,6 +158,7 @@ export function Session({ prefs, exit, save, today }: Props) {
             }
           },
           () => problem('Tracking stopped. Try again with the phone held still.'),
+          startAt,
         )
       } catch (e) {
         const name = e instanceof Error ? e.name : ''
@@ -153,6 +175,7 @@ export function Session({ prefs, exit, save, today }: Props) {
     }
     void init()
     const timer = setInterval(() => {
+      if (startAt) leadFor(Math.max(0, Math.ceil((startAt - performance.now()) / 1000)))
       if (clock.started) setSeconds(Math.floor((clock.elapsed + performance.now() - clock.started) / 1000))
     }, 250)
     return () => {
@@ -170,7 +193,7 @@ export function Session({ prefs, exit, save, today }: Props) {
       model?.close()
       void wake?.release()
     }
-  }, [active, attempt, front, prefs.joints])
+  }, [active, attempt, front, prefs.joints, prefs.countdown])
   function finish() {
     if (!count) {
       exit()
@@ -178,7 +201,8 @@ export function Session({ prefs, exit, save, today }: Props) {
     }
     const clock = watch.current
     const elapsed = clock.elapsed + (clock.started ? performance.now() - clock.started : 0)
-    const s = Math.max(Math.ceil(elapsed / 1000), Math.ceil(count / 3))
+    const activeSeconds = Math.ceil(elapsed / 1000)
+    const s = Math.max(timed ? Math.min(plan.seconds, activeSeconds) : activeSeconds, Math.ceil(count / 3))
     result.current = { id: crypto.randomUUID(), reps: count, seconds: s, at: Date.now() }
     setSeconds(s)
     setError('')
@@ -189,17 +213,103 @@ export function Session({ prefs, exit, save, today }: Props) {
     setSaving(true)
     setError('')
     try {
-      await save(result.current)
+      await save(result.current, mood, note)
     } catch (e) {
       setError(message(e))
       setSaving(false)
     }
   }
+  useEffect(() => {
+    if (stage !== 'live') return
+    if (timed && seconds >= plan.seconds) {
+      if (count) finish()
+      else setStage('empty')
+    } else if ((plan.mode === 'target' || rounds) && count >= target) finish()
+    else if (rounds && count >= round * plan.reps) {
+      restFor(plan.rest)
+      setStage('rest')
+    }
+  }, [count, seconds, stage, plan, round, target, timed, rounds])
+  useEffect(() => {
+    if (stage !== 'rest') return
+    const ends = Date.now() + plan.rest * 1000
+    const id = setInterval(() => restFor(Math.max(0, Math.ceil((ends - Date.now()) / 1000))), 250)
+    return () => clearInterval(id)
+  }, [stage, plan.rest])
   const tracking = cue === 'down' || cue === 'up' || cue === 'counted'
-  const reached = today < prefs.goal && today + count >= prefs.goal
+  const reached = prefs.goalAlert && today < prefs.goal && today + count >= prefs.goal
+  const progress = timed ? seconds / plan.seconds : plan.mode === 'free' ? 0 : count / target
+  const halfway =
+    prefs.halfway &&
+    progress >= 0.5 &&
+    progress < 0.5 + Math.max(0.055, 1 / (timed ? plan.seconds : target)) &&
+    progress < 1
+  if (stage === 'rest' || stage === 'empty')
+    return (
+      <main className="shell setup-flow" data-hue={modes[plan.mode].hue}>
+        <header>
+          <Round icon="xmark" label="Finish" onClick={finish} />
+          <strong>{stage === 'empty' ? 'Time’s up' : 'Round ' + round + ' of ' + plan.rounds}</strong>
+          <span className="spacer" />
+        </header>
+        <div className="feature">
+          <Light name="Tile" size={156} icon="timer" />
+          <Led text={duration(rest)} />
+          <h1>{stage === 'empty' ? 'No reps recorded.' : rest ? 'Take a breather.' : 'Ready for more?'}</h1>
+          <p>
+            {stage === 'empty'
+              ? 'Check your position and wait for Ready before starting.'
+              : count + ' reps so far · camera paused'}
+          </p>
+        </div>
+        <button
+          className="primary"
+          onClick={() => {
+            if (stage === 'empty') {
+              watch.current.elapsed = 0
+              setSeconds(0)
+            } else setRound(round + 1)
+            open()
+          }}
+        >
+          {stage === 'empty' ? 'Try again' : rest ? 'Skip rest and continue' : 'Start next round'}
+        </button>
+        <button className="link" onClick={finish}>
+          {count ? 'Finish set' : 'Back home'}
+        </button>
+      </main>
+    )
+  if (stage === 'reflection')
+    return (
+      <main className="shell setup-flow">
+        <header>
+          <Round icon="chevron-left" label="Back to result" onClick={() => setStage('result')} />
+          <span className="eyebrow">Reflection</span>
+          <span className="spacer" />
+        </header>
+        <div className="feature">
+          <Light name="Tile" icon="chat-bubble" />
+          <h1>How did it feel?</h1>
+          <Choices items={['Easy', 'Steady', 'Tough']} value={mood} change={feel} />
+          <textarea
+            className="glass"
+            aria-label="Reflection"
+            value={note}
+            onChange={(e) => edit(e.target.value)}
+            maxLength={500}
+            placeholder="Add a note (optional)"
+          />
+          <small>Your reflection stays on this device.</small>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={saving} onClick={commit}>
+          Save set and reflection
+        </button>
+      </main>
+    )
   if (stage === 'result')
     return (
-      <main className="shell result">
+      <main className="shell result" data-hue={reached ? 'Mint' : prefs.hue}>
         <div className="orb mini">
           <Icon name={reached ? 'star-fill' : 'check'} size={40} />
           <Burst large={reached} />
@@ -207,6 +317,16 @@ export function Session({ prefs, exit, save, today }: Props) {
         <h1>{reached ? 'Daily goal reached!' : 'Set complete.'}</h1>
         <Score value={count} />
         <div className="eyebrow">Push-ups</div>
+        <div className="card group recap">
+          <div className="split">
+            <strong>{modes[plan.mode].name}</strong>
+            <span className="chip">+{xpFor(count, 1, today ? 0 : 1)} XP</span>
+          </div>
+          <Meter v={today + count} max={prefs.goal} />
+          <small>
+            {today + count} of {prefs.goal} push-ups today · after saving
+          </small>
+        </div>
         <Stats
           values={[
             [duration(seconds), 'Duration'],
@@ -215,6 +335,9 @@ export function Session({ prefs, exit, save, today }: Props) {
         />
         <button className="primary" disabled={saving} onClick={commit}>
           {saving ? 'Saving…' : 'Save set'}
+        </button>
+        <button className="link" disabled={saving} onClick={() => setStage('reflection')}>
+          How did it feel?
         </button>
         <button
           className="link"
@@ -245,7 +368,11 @@ export function Session({ prefs, exit, save, today }: Props) {
         <Round icon="xmark" label={count ? 'Finish set' : 'Close'} onClick={finish} />
         <div className="pill glass">
           <i className={stage === 'live' && tracking ? 'dot green' : 'dot'} />
-          {stage === 'paused' ? 'Paused' : active ? duration(seconds) : 'Push-ups'}
+          {stage === 'paused'
+            ? 'Paused'
+            : active
+              ? duration(timed ? Math.max(0, plan.seconds - seconds) : seconds)
+              : modes[plan.mode].name}
         </div>
         <span className="spacer" />
       </header>
@@ -258,16 +385,23 @@ export function Session({ prefs, exit, save, today }: Props) {
               <i />
               Starting camera &amp; tracker…
             </div>
+          ) : lead > 0 ? (
+            <div className="loader countdown">
+              <strong className="giant gradient" key={lead}>
+                {lead}
+              </strong>
+              <span>Get in position</span>
+            </div>
           ) : (
             <>
               <strong className="rep" key={count} aria-live="polite">
                 {count}
                 {count > 0 && <i className="rep-pulse" />}
               </strong>
-              {reached && (
+              {(reached || halfway) && (
                 <div className="goal-badge">
                   <Icon name="star-fill" size={16} />
-                  Daily goal reached
+                  {reached ? 'Daily goal reached' : 'Halfway there'}
                 </div>
               )}
             </>
@@ -276,6 +410,11 @@ export function Session({ prefs, exit, save, today }: Props) {
       ) : stage === 'instructions' ? (
         <>
           <h1>Get in position.</h1>
+          {plan.mode !== 'free' && (
+            <small className="plan-info">
+              {describe(plan)} · Starts at Ready{rounds ? ' · Saved as one set' : ''}
+            </small>
+          )}
           <Steps />
           <button className="row glass choice" onClick={() => setFront(!front)}>
             <Icon name="camera" key={front ? 'front' : 'rear'} />
@@ -292,9 +431,16 @@ export function Session({ prefs, exit, save, today }: Props) {
         </>
       ) : (
         <div className="interruption">
-          <div className="orb mini">
-            <Icon name={stage === 'paused' ? 'media-pause' : 'camera'} size={36} />
-          </div>
+          {stage === 'paused' ? (
+            <div className="paused-face">
+              <Light name="Tile" size={220} hue={prefs.hue} />
+              <Led text={duration(timed ? Math.max(0, plan.seconds - seconds) : seconds)} />
+            </div>
+          ) : (
+            <div className="orb mini">
+              <Icon name="camera" size={36} />
+            </div>
+          )}
           <h1>{stage === 'paused' ? 'Set paused' : 'Camera unavailable'}</h1>
           {error && <p role="alert">{error}</p>}
           <Stats
@@ -313,6 +459,18 @@ export function Session({ prefs, exit, save, today }: Props) {
       )}
       {stage === 'live' && (
         <>
+          {plan.mode !== 'free' && (
+            <div className="live-progress">
+              <small>
+                {rounds
+                  ? 'Round ' + round + ' / ' + plan.rounds
+                  : timed
+                    ? duration(Math.max(0, plan.seconds - seconds)) + ' left'
+                    : count + ' / ' + target + ' reps'}
+              </small>
+              <Meter v={progress} />
+            </div>
+          )}
           <div className={'cue ' + (tracking ? '' : 'warn')} role="status">
             <Icon
               key={cue}
@@ -332,6 +490,8 @@ export function Session({ prefs, exit, save, today }: Props) {
                 <>
                   Ready. <b className="warn">{tips[advice]}</b>
                 </>
+              ) : lead > 0 ? (
+                'Hold a high plank.'
               ) : (
                 tips[cue]
               )}

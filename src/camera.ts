@@ -54,6 +54,7 @@ export function track(
   showJoints: boolean,
   onFrame: (hint: Hint, advice?: Hint) => void,
   onFailure: () => void,
+  startAt = 0,
 ) {
   const meter = document.createElement('canvas')
   meter.width = 32
@@ -67,6 +68,7 @@ export function track(
     since = 0
   function loop(now: number) {
     id = requestAnimationFrame(loop)
+    if (now < startAt) return
     if (video.readyState < 2 || video.currentTime === time || now - last < 55) return
     time = video.currentTime
     last = now
