@@ -341,7 +341,7 @@ export function Steps() {
         [
           'focus-mode',
           'Hold a high plank',
-          'Start with straight arms. Lower your chest, then push back up for one rep.',
+          'Start with straight arms. Wait for “Ready”, then lower your chest and push back up.',
         ],
       ].map(([icon, title, sub]) => (
         <div className="row" key={icon}>

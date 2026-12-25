@@ -13,14 +13,15 @@ export async function makeTracker() {
   })
 }
 
-function skeleton(ctx: CanvasRenderingContext2D, p: Point[]) {
+function skeleton(ctx: CanvasRenderingContext2D, p: Point[], cue: Hint) {
   const { width: w, height: h } = ctx.canvas
   ctx.clearRect(0, 0, w, h)
   const valid = (i: number) => p[i] && (p[i].visibility ?? 1) > 0.38
-  ctx.strokeStyle = '#9cc2ff'
+  const ready = cue === 'down' || cue === 'counted'
+  ctx.strokeStyle = ready ? '#91efca' : cue === 'up' ? '#9cc2ff' : '#ffcd87'
   ctx.lineWidth = Math.max(2, w / 240)
   ctx.shadowBlur = 6
-  ctx.shadowColor = '#2f6bff'
+  ctx.shadowColor = ctx.strokeStyle
   ctx.lineCap = 'round'
   for (const [a, b] of [
     [11, 12],
@@ -51,7 +52,7 @@ export function track(
   counter: Counter,
   mirror: boolean,
   showJoints: boolean,
-  onFrame: (hint: Hint) => void,
+  onFrame: (hint: Hint, advice?: Hint) => void,
   onFailure: () => void,
 ) {
   const meter = document.createElement('canvas')
@@ -80,17 +81,23 @@ export function track(
       const warning = lighting(light.getImageData(0, 0, 32, 24).data, 32, 24)
       const result = model.detectForVideo(video, now)
       const p = result.landmarks[0] ?? []
-      if (showJoints) skeleton(ctx, p)
       const frame = measure(p, result.worldLandmarks[0] ?? [], w / h, mirror)
       const cue = counter.update(frame.sample, now)
-      const hint = warning ?? frame.hint ?? cue
+      if (showJoints) skeleton(ctx, p, cue)
+      // Framing and light are advisory when we have usable motion. Never
+      // obscure the turn or a confirmed rep with a lower priority message.
+      const hint =
+        cue === 'up' || cue === 'counted' || cue === 'steady' ? cue : (warning ?? frame.hint ?? cue)
       if (pending !== hint) {
         pending = hint
         since = now
       }
       // Avoid flashing framing advice on individual low-confidence frames.
-      if (now - since > 240 || ['up', 'down', 'counted', 'hold'].includes(hint) || cue === 'counted')
+      if (cue === 'down') {
+        onFrame(cue, hint !== cue && now - since > 240 ? hint : undefined)
+      } else if (now - since > 240 || ['up', 'counted', 'hold'].includes(hint)) {
         onFrame(hint)
+      }
     } catch {
       cancelAnimationFrame(id)
       onFailure()

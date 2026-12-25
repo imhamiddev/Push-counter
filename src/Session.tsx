@@ -27,6 +27,7 @@ export function Session({ prefs, exit, save, today }: Props) {
   const [front, setFront] = useState(prefs.front)
   const [mirrored, setMirrored] = useState(front)
   const [cue, setCue] = useState<Hint>('empty')
+  const [advice, setAdvice] = useState<Hint>()
   const [count, setCount] = useState(0)
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
@@ -48,6 +49,7 @@ export function Session({ prefs, exit, save, today }: Props) {
   function open() {
     setError('')
     setCue('empty')
+    setAdvice(undefined)
     if (prefs.sound && window.AudioContext)
       try {
         audio.current ??= new AudioContext()
@@ -124,9 +126,10 @@ export function Session({ prefs, exit, save, today }: Props) {
           c,
           mirror,
           prefs.joints,
-          (hint) => {
+          (hint, advice) => {
             if (c.phase !== 'setup' && !clock.started) clock.started = performance.now()
             setCue(hint)
+            setAdvice(advice)
             if (c.reps !== lastCount) {
               lastCount = c.reps
               setCount(lastCount)
@@ -192,7 +195,7 @@ export function Session({ prefs, exit, save, today }: Props) {
       setSaving(false)
     }
   }
-  const warning = !['hold', 'down', 'up', 'counted', 'ready'].includes(cue)
+  const tracking = cue === 'down' || cue === 'up' || cue === 'counted'
   const reached = today < prefs.goal && today + count >= prefs.goal
   if (stage === 'result')
     return (
@@ -241,7 +244,7 @@ export function Session({ prefs, exit, save, today }: Props) {
       <header>
         <Round icon="xmark" label={count ? 'Finish set' : 'Close'} onClick={finish} />
         <div className="pill glass">
-          <i className={stage === 'live' ? 'dot green' : 'dot'} />
+          <i className={stage === 'live' && tracking ? 'dot green' : 'dot'} />
           {stage === 'paused' ? 'Paused' : active ? duration(seconds) : 'Push-ups'}
         </div>
         <span className="spacer" />
@@ -310,11 +313,11 @@ export function Session({ prefs, exit, save, today }: Props) {
       )}
       {stage === 'live' && (
         <>
-          <div className={'cue ' + (warning ? 'warn' : '')} role="status">
+          <div className={'cue ' + (tracking ? '' : 'warn')} role="status">
             <Icon
               key={cue}
               name={
-                warning
+                !tracking
                   ? 'focus-mode'
                   : cue === 'up'
                     ? 'arrow-up'
@@ -324,7 +327,15 @@ export function Session({ prefs, exit, save, today }: Props) {
               }
               size={21}
             />
-            <span key={'text-' + cue}>{tips[cue]}</span>
+            <span key={'text-' + cue}>
+              {advice ? (
+                <>
+                  Ready. <b className="warn">{tips[advice]}</b>
+                </>
+              ) : (
+                tips[cue]
+              )}
+            </span>
           </div>
           <div className="pair controls">
             <button className="primary glass" onClick={() => setStage('paused')}>

@@ -6,10 +6,12 @@ An English, mobile-first PWA for counting front-facing push-ups. Built with Reac
 
 1. Choose **Get started**. Enter an email and password. A new account also requires name, age, gym, sport and weight in kg.
 2. On **Home**, tap **Start a set**. Rest your phone near floor level facing your chest. Keep shoulders, elbows and hands visible and light yourself from the front.
-3. Choose the front or rear camera, enable it and hold a high plank briefly. Lower your chest and press back up. Press **Finish**, then **Save set**.
+3. Choose the front or rear camera, enable it and hold a high plank until **Ready** appears. Lower your chest and press back up. Press **Finish**, then **Save set**.
 4. See **Insights** for history and trends. In **Profile → Settings**, adjust your daily goal and camera preferences or opt in to **Ranks**. Ranking uses the past seven days or all time, across all participants or your gym.
 
-The camera uses the device’s default field of view. The preview fits the whole frame and mirrors the front view. No audio input, video uploads or recordings. Shoulder travel, arm compression and elbow flexion are smoothed relative to a calibrated starting position. A complete down-and-up cycle adds one rep. Occlusion, extreme angles or poor lighting can cause missed or incorrect counts.
+With joint guides enabled, amber means the tracker is still getting a usable position. Green means you can start a rep. Blue and **Push back up** confirm that the tracker saw the descent. The count advances on the return. The tracker compares shoulder travel and arm compression with elbow motion, then adapts to your range on each rep. Brief tracking interruptions are tolerated. If tracking is lost for more than 650 ms, return to a high plank to start a new rep. Completed reps stay on the counter.
+
+The camera uses the device’s default field of view. The preview fits the whole frame and mirrors the front view. No audio input, video uploads or recordings. Occlusion, extreme angles or poor lighting can cause missed or incorrect counts.
 
 ## Interactions
 
