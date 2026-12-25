@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
   ago,
   api,
@@ -9,12 +9,14 @@ import {
   number,
   sameDay,
   streak,
+  stored,
+  store,
   total,
   type Preferences,
 } from './client.ts'
 import type { Account, Profile, Rank, Workout } from './types.ts'
 import { ProfileForm } from './Welcome.tsx'
-import { Brand, Icon, Modal, Orb, Round, Stats, Tabs, Toggle } from './ui.tsx'
+import { Brand, Icon, Modal, GoalOrb, Glider, Score, Round, Stats, Tabs, Toggle } from './ui.tsx'
 
 export type Page = 'home' | 'insights' | 'leaders' | 'profile' | 'settings'
 type NavProps = { navigate: (page: Page) => void; start: () => void }
@@ -28,11 +30,12 @@ export function Nav({ page, navigate, start }: NavProps & { page: Page }) {
   return (
     <nav>
       <div className="nav-glass glass">
+        <Glider size={4} index={page === 'settings' ? 3 : items.findIndex(([id]) => id === page)} />
         {items.map(([id, icon, label]) => {
           const selected = id === page || (id === 'profile' && page === 'settings')
           return (
             <button key={id} onClick={() => navigate(id)} aria-current={selected ? 'page' : undefined}>
-              <Icon name={icon + (selected ? '-fill' : '')} size={20} />
+              <Icon key={String(selected)} name={icon + (selected ? '-fill' : '')} size={20} />
               {label}
             </button>
           )
@@ -69,9 +72,9 @@ export function Home({ data: { user, workouts }, prefs, navigate, start }: Props
         </div>
       </header>
       <div className="goal">
-        <Orb progress={Math.min(1, n / prefs.goal)} />
+        <GoalOrb count={n} goal={prefs.goal} />
         <div className="eyebrow">Push-ups today</div>
-        <div className="score gradient">{number(n)}</div>
+        <Score value={n} />
         <button
           className={'chip ' + (n >= prefs.goal ? 'success' : '')}
           onClick={() => navigate('settings')}
@@ -125,8 +128,8 @@ function History({ workouts }: { workouts: Workout[] }) {
           ))
         )}
         {workouts.length > 4 && (
-          <button className="row more" onClick={() => setMore(!more)}>
-            {more ? 'Show less' : 'Show all sets'}
+          <button aria-expanded={more} className="row more" onClick={() => setMore(!more)}>
+            {more ? 'Show less' : 'Show all sets'} <Icon name="chevron-right" size={16} />
           </button>
         )}
       </div>
@@ -136,6 +139,7 @@ function History({ workouts }: { workouts: Workout[] }) {
 export function Insights({ data: { workouts }, prefs }: Props) {
   const [period, periodChange] = useState<'Day' | 'Week' | 'Month'>('Week')
   const [selected, select] = useState<number>()
+  const finger = useRef({ x: 0, drag: false })
   const size = period === 'Day' ? 6 : period === 'Week' ? 7 : 30
   const days = Array.from({ length: size }, (_, i) => {
     const date = ago(period === 'Day' ? 0 : size - 1 - i)
@@ -165,20 +169,35 @@ export function Insights({ data: { workouts }, prefs }: Props) {
           }}
         />
       </header>
-      <p className="sub">
+      <p className="sub" key={period}>
         {period === 'Day' ? 'Today' : period === 'Week' ? 'Last 7 days' : 'Last 30 days'}
       </p>
-      <div className="score gradient">{number(total(all))}</div>
+      <Score value={total(all)} />
       <div className="chip">
         <Icon name="chart-activity" size={16} />
         Total push-ups
       </div>
       <div className="card chart">
         <div className="chart-head">
-          {selected == null ? 'Push-ups' : days[selected].title + ' · ' + number(days[selected].n)}
+          <span key={selected ?? 'total'}>
+            {selected == null ? 'Push-ups' : days[selected].title + ' · ' + number(days[selected].n)}
+          </span>
           <small>{period !== 'Day' && 'Daily goal ' + prefs.goal}</small>
         </div>
-        <div className="bars">
+        <div
+          className="bars"
+          key={period}
+          onPointerDown={(e) => {
+            finger.current = { x: e.clientX, drag: false }
+          }}
+          onPointerMove={(e) => {
+            if (!e.buttons || (Math.abs(e.clientX - finger.current.x) < 5 && !finger.current.drag)) return
+            finger.current.drag = true
+            const rect = e.currentTarget.getBoundingClientRect()
+            const i = Math.floor(((e.clientX - rect.left) / rect.width) * size)
+            if (i >= 0 && i < size && i !== selected) select(i)
+          }}
+        >
           {period !== 'Day' && (
             <div className="goal-line" style={{ bottom: (90 * prefs.goal) / max + '%' }} />
           )}
@@ -187,7 +206,9 @@ export function Insights({ data: { workouts }, prefs }: Props) {
               key={i}
               aria-label={title + ', ' + n + ' reps'}
               aria-pressed={i === selected}
-              onClick={() => select(i === selected ? undefined : i)}
+              onClick={(e) => {
+                if (!finger.current.drag || !e.detail) select(i === selected ? undefined : i)
+              }}
             >
               <span
                 style={{ height: Math.max(2, (90 * n) / max) + '%' }}
@@ -218,10 +239,11 @@ export function Leaders({ data: { user }, navigate, start }: Props) {
   const [scope, setScope] = useState<'world' | 'gym'>('world')
   const [rows, setRows] = useState<Rank[]>()
   const [attempt, load] = useState(0)
+  const [fetching, setFetching] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     let current = true
-    setRows(undefined)
+    setFetching(true)
     setError('')
     api<Rank[]>('leaders?period=' + period + '&scope=' + scope)
       .then((r) => {
@@ -230,13 +252,16 @@ export function Leaders({ data: { user }, navigate, start }: Props) {
       .catch((e) => {
         if (current) setError(message(e))
       })
+      .finally(() => {
+        if (current) setFetching(false)
+      })
     return () => {
       current = false
     }
   }, [period, scope, attempt])
   const me = rows?.find((r) => r.me)
   return (
-    <section className="leaders">
+    <section className="leaders" aria-busy={fetching}>
       <header>
         <h1>Leaderboard</h1>
         <Round icon="gear" label="Settings" onClick={() => navigate('settings')} />
@@ -253,17 +278,20 @@ export function Leaders({ data: { user }, navigate, start }: Props) {
           </button>
         </>
       ) : !rows ? (
-        <p>Loading rankings…</p>
+        <div role="status" className="ranking-loader">
+          <i />
+          Loading rankings…
+        </div>
       ) : (
         <>
           <div className="podium">
-            <div className="orb mini">
+            <div className="orb mini" key={rows[0]?.name}>
               {rows.length ? initials(rows[0].name) : <Icon name="star" size={36} />}
             </div>
             <div className="eyebrow">{rows.length ? '#1 · ' + rows[0].name : 'No scores yet'}</div>
             {rows.length ? (
               <>
-                <div className="score gradient">{number(rows[0].reps)}</div>
+                <Score value={rows[0].reps} />
                 <small>Push-ups</small>
               </>
             ) : (
@@ -290,7 +318,7 @@ export function Leaders({ data: { user }, navigate, start }: Props) {
               <h3>
                 {scope === 'gym' ? user.gym : 'Everyone'} · {period === 'week' ? 'Last 7 days' : 'All time'}
               </h3>
-              <div className="card">
+              <div className="card ranking-list">
                 {rows.map((r, i) => (
                   <div className={'row ' + (r.me ? 'mine' : '')} key={i}>
                     <span className="rank">{r.rank}</span>
@@ -335,7 +363,9 @@ export function ProfilePage({ data: { user, workouts }, navigate, saveProfile }:
         <Round icon="gear" label="Settings" onClick={() => navigate('settings')} />
       </header>
       <div className="identity">
-        <div className="orb mini">{initials(user.name)}</div>
+        <div className="orb mini" key={user.name}>
+          {initials(user.name)}
+        </div>
         <h2>{user.name}</h2>
         <small>{user.email}</small>
       </div>
@@ -374,12 +404,10 @@ export function ProfilePage({ data: { user, workouts }, navigate, saveProfile }:
         Settings
         <Icon name="chevron-right" />
       </button>
-      {edit && (
-        <Modal title="Edit profile" close={() => setEdit(false)}>
-          <ProfileForm initial={user} busy={busy} save={save} />
-          {error && <p role="alert">{error}</p>}
-        </Modal>
-      )}
+      <Modal open={edit} title="Edit profile" close={() => setEdit(false)}>
+        <ProfileForm initial={user} busy={busy} save={save} />
+        {error && <p role="alert">{error}</p>}
+      </Modal>
     </section>
   )
 }
@@ -395,6 +423,8 @@ window.addEventListener('appinstalled', () => {
 })
 export function Settings({ data: { user }, prefs, update, navigate, saveProfile, logout }: Props) {
   const [goal, setGoal] = useState(false)
+  const [listing, setListing] = useState<boolean>()
+  const [lessMotion, setLessMotion] = useState(() => stored('reduceMotion', false))
   const [instructions, showInstructions] = useState(false)
   const [error, setError] = useState('')
   async function attempt(action: () => Promise<void>) {
@@ -416,7 +446,7 @@ export function Settings({ data: { user }, prefs, update, navigate, saveProfile,
       <div className="card">
         <button className="row" onClick={() => setGoal(true)}>
           <Icon name="target" />
-          Daily goal<small>{prefs.goal} reps</small>
+          Daily goal<small key={prefs.goal}>{prefs.goal} reps</small>
           <Icon name="chevron-right" size={18} />
         </button>
         <Toggle
@@ -441,8 +471,12 @@ export function Settings({ data: { user }, prefs, update, navigate, saveProfile,
         <Toggle
           label="Join the leaderboard"
           sub="Show your name, gym and total reps."
-          checked={user.listed}
-          change={(listed) => void attempt(() => saveProfile({ ...user, listed }))}
+          checked={listing ?? user.listed}
+          busy={listing !== undefined}
+          change={(listed) => {
+            setListing(listed)
+            void attempt(() => saveProfile({ ...user, listed })).finally(() => setListing(undefined))
+          }}
         />
         <div className="row">
           <Icon name="shield-check" />
@@ -456,6 +490,16 @@ export function Settings({ data: { user }, prefs, update, navigate, saveProfile,
       </div>
       <h3>App</h3>
       <div className="card">
+        <Toggle
+          label="Reduce motion"
+          sub="Use less animation on this device."
+          checked={lessMotion}
+          change={(v) => {
+            document.documentElement.dataset.motion = v ? 'reduce' : 'full'
+            setLessMotion(v)
+            store('reduceMotion', v)
+          }}
+        />
         {!matchMedia('(display-mode: standalone)').matches && (
           <button
             className="row"
@@ -476,38 +520,34 @@ export function Settings({ data: { user }, prefs, update, navigate, saveProfile,
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {goal && (
-        <Modal title="Daily goal" close={() => setGoal(false)}>
-          <form
-            className="form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              update({ ...prefs, goal: Number(new FormData(e.currentTarget).get('goal')) })
-              setGoal(false)
-            }}
-          >
-            <label>
-              Push-ups per day
-              <input
-                type="number"
-                inputMode="numeric"
-                name="goal"
-                defaultValue={prefs.goal}
-                min="1"
-                max="9999"
-                required
-              />
-            </label>
-            <button className="primary">Save goal</button>
-          </form>
-        </Modal>
-      )}
-      {instructions && (
-        <Modal title="Install Push Counter" close={() => showInstructions(false)}>
-          <p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen.</p>
-          <p>On Android, open the Chrome menu and choose Install app or Add to Home screen.</p>
-        </Modal>
-      )}
+      <Modal open={goal} title="Daily goal" close={() => setGoal(false)}>
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            update({ ...prefs, goal: Number(new FormData(e.currentTarget).get('goal')) })
+            setGoal(false)
+          }}
+        >
+          <label>
+            Push-ups per day
+            <input
+              type="number"
+              inputMode="numeric"
+              name="goal"
+              defaultValue={prefs.goal}
+              min="1"
+              max="9999"
+              required
+            />
+          </label>
+          <button className="primary">Save goal</button>
+        </form>
+      </Modal>
+      <Modal open={instructions} title="Install Push Counter" close={() => showInstructions(false)}>
+        <p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen.</p>
+        <p>On Android, open the Chrome menu and choose Install app or Add to Home screen.</p>
+      </Modal>
     </section>
   )
 }

@@ -834,7 +834,7 @@ body:has(dialog[open]) {
   width: 80%;
   background: #ffffff36;
   border-radius: 8px;
-  transition: height 0.25s ease;
+  transform-origin: bottom;
 }
 .bars button span.lit {
   background: linear-gradient(#9cc2ff, #2f6bff);

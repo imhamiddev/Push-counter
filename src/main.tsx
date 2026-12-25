@@ -3,10 +3,24 @@ import { useEffect, useState } from 'react'
 import { Landing, Auth } from './Welcome.tsx'
 import { Home, Insights, Leaders, Nav, ProfilePage, Settings, type Page } from './Pages.tsx'
 import { Session } from './Session.tsx'
-import { Brand } from './ui.tsx'
-import { api, ApiError, defaults, flush, merge, queue, store, stored, type Preferences } from './client.ts'
+import { Brand, Icon } from './ui.tsx'
+import {
+  api,
+  ApiError,
+  defaults,
+  sameDay,
+  flush,
+  merge,
+  queue,
+  store,
+  stored,
+  type Preferences,
+} from './client.ts'
 import type { Account, Profile, Workout } from './types.ts'
 import './styles.css'
+import './interaction.css'
+
+document.documentElement.dataset.motion = stored('reduceMotion', false) ? 'reduce' : 'full'
 
 const pages = { home: Home, insights: Insights, leaders: Leaders, profile: ProfilePage, settings: Settings }
 const route = () => location.hash.slice(1)
@@ -21,6 +35,19 @@ function snapshot(account?: Account) {
 function App() {
   const [account, setAccount] = useState<Account | null>()
   const [path, setPath] = useState(route)
+  const [notice, notify] = useState('')
+  const [backward, setBackward] = useState(false)
+  const pageOrder = ['', 'auth', ...Object.keys(pages)]
+  function switchPage(to: string) {
+    if (to === path) return
+    setBackward(pageOrder.indexOf(to) < pageOrder.indexOf(path))
+    setPath(to)
+  }
+  useEffect(() => {
+    if (!notice) return
+    const id = window.setTimeout(() => notify(''), 2200)
+    return () => window.clearTimeout(id)
+  }, [notice])
   const [prefs, setPrefs] = useState<Preferences>(defaults)
   const [working, setWorking] = useState(false)
   const [offline, setOffline] = useState(false)
@@ -28,7 +55,7 @@ function App() {
   const id = account?.user.id
   function navigate(to: Page | 'auth' | '') {
     location.hash = to
-    setPath(to)
+    switchPage(to)
     window.scrollTo(0, 0)
   }
   function restore(data: Account) {
@@ -40,10 +67,13 @@ function App() {
   }
   useEffect(() => {
     const change = () => {
-      setPath(route())
+      switchPage(route())
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [path])
+  useEffect(() => {
     api<Account>('account')
       .then(restore)
       .catch((e) => {
@@ -62,7 +92,6 @@ function App() {
         }
         setAccount(null)
       })
-    return () => window.removeEventListener('hashchange', change)
   }, [])
   useEffect(() => {
     let canceled = false
@@ -138,14 +167,17 @@ function App() {
     snapshot(data)
     setAccount(data)
     setPending(queue(uid).length)
+    notify(set.reps + ' push-up' + (set.reps === 1 ? '' : 's') + ' saved')
     exit()
   }
   async function saveProfile(profile: Profile) {
     restore(await api<Account>('profile', profile, 'PUT'))
+    notify('Profile updated')
   }
   function update(p: Preferences) {
     store('prefs/' + uid, p)
     setPrefs(p)
+    if (p.goal !== prefs.goal) notify('Daily goal updated')
   }
   async function logout() {
     await api('logout', {})
@@ -153,15 +185,29 @@ function App() {
     setAccount(null)
     navigate('')
   }
-  if (working) return <Session prefs={prefs} exit={exit} save={save} />
+  if (working)
+    return (
+      <Session
+        today={account.workouts.filter((w) => sameDay(w.at)).reduce((n, w) => n + w.reps, 0)}
+        prefs={prefs}
+        exit={exit}
+        save={save}
+      />
+    )
   return (
-    <main className="shell app">
+    <main className="shell app" data-direction={backward ? 'back' : 'forward'} data-page={page}>
       {(offline || pending > 0) && (
         <div className="notice" role="status">
           {offline ? 'Offline · ' : ''}
           {pending
             ? pending + (pending === 1 ? ' set' : ' sets') + ' waiting to sync'
             : 'Training available'}
+        </div>
+      )}
+      {notice && (
+        <div className="toast" role="status" key={notice}>
+          <Icon name="circle-check" size={18} />
+          {notice}
         </div>
       )}
       <View {...{ navigate, start, data: account, prefs, update, saveProfile, logout }} />

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, message } from './client.ts'
 import type { Account, Profile } from './types.ts'
-import { Brand, Icon, Round, Toggle, Modal, Orb, DemoDigits, Steps } from './ui.tsx'
+import { Brand, Icon, Round, Toggle, Modal, DemoOrb, Steps } from './ui.tsx'
 
 export function Landing({ start }: { start: () => void }) {
   const [help, setHelp] = useState(false)
@@ -20,10 +20,7 @@ export function Landing({ start }: { start: () => void }) {
       </header>
       <section className="hero">
         <div className="visual">
-          <Orb progress={0.8}>
-            <DemoDigits />
-            <span>PUSH-UPS</span>
-          </Orb>
+          <DemoOrb />
         </div>
         <div className="intro">
           <h1>
@@ -59,14 +56,12 @@ export function Landing({ start }: { start: () => void }) {
           </div>
         ))}
       </footer>
-      {help && (
-        <Modal title="How it works" close={() => setHelp(false)}>
-          <Steps />
-          <button className="primary" onClick={start}>
-            Get started
-          </button>
-        </Modal>
-      )}
+      <Modal open={help} title="How it works" close={() => setHelp(false)}>
+        <Steps />
+        <button className="primary" onClick={start}>
+          Get started
+        </button>
+      </Modal>
     </main>
   )
 }
@@ -200,7 +195,7 @@ export function Auth({ done, back }: { done: (account: Account) => void; back: (
         <Brand />
         <span className="spacer" />
       </header>
-      <section>
+      <section key={profile ? 'profile' : 'login'} data-step={profile ? 'next' : 'back'}>
         {!profile && (
           <div className="orb mini">
             <Icon name="mark" size={38} />
@@ -253,7 +248,7 @@ export function Auth({ done, back }: { done: (account: Account) => void; back: (
                   aria-label={show ? 'Hide password' : 'Show password'}
                   onClick={() => setShow(!show)}
                 >
-                  <Icon name={show ? 'eye-closed' : 'eye-open'} />
+                  <Icon key={String(show)} name={show ? 'eye-closed' : 'eye-open'} />
                 </button>
               </div>
             </label>

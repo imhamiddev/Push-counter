@@ -3,10 +3,10 @@ import { makeTracker, track } from './camera.ts'
 import { Counter, tips, type Hint } from './motion.ts'
 import type { Workout } from './types.ts'
 import { duration, message, type Preferences } from './client.ts'
-import { Icon, Round, Stats, Steps } from './ui.tsx'
+import { Icon, Round, Stats, Steps, Score, Burst, Modal } from './ui.tsx'
 
 type Stage = 'instructions' | 'loading' | 'live' | 'paused' | 'error' | 'result'
-type Props = { prefs: Preferences; exit: () => void; save: (set: Workout) => Promise<void> }
+type Props = { today: number; prefs: Preferences; exit: () => void; save: (set: Workout) => Promise<void> }
 function beep(audio: AudioContext | null) {
   if (!audio || audio.state !== 'running') return
   const osc = audio.createOscillator(),
@@ -21,7 +21,8 @@ function beep(audio: AudioContext | null) {
   osc.start()
   osc.stop(t + 0.14)
 }
-export function Session({ prefs, exit, save }: Props) {
+export function Session({ prefs, exit, save, today }: Props) {
+  const [discard, askDiscard] = useState(false)
   const [stage, setStage] = useState<Stage>('instructions')
   const [front, setFront] = useState(prefs.front)
   const [mirrored, setMirrored] = useState(front)
@@ -192,14 +193,16 @@ export function Session({ prefs, exit, save }: Props) {
     }
   }
   const warning = !['hold', 'down', 'up', 'counted', 'ready'].includes(cue)
+  const reached = today < prefs.goal && today + count >= prefs.goal
   if (stage === 'result')
     return (
       <main className="shell result">
         <div className="orb mini">
-          <Icon name="check" size={40} />
+          <Icon name={reached ? 'star-fill' : 'check'} size={40} />
+          <Burst large={reached} />
         </div>
-        <h1>Set complete.</h1>
-        <div className="score gradient">{count}</div>
+        <h1>{reached ? 'Daily goal reached!' : 'Set complete.'}</h1>
+        <Score value={count} />
         <div className="eyebrow">Push-ups</div>
         <Stats
           values={[
@@ -214,16 +217,27 @@ export function Session({ prefs, exit, save }: Props) {
           className="link"
           disabled={saving}
           onClick={() => {
-            if (confirm('Discard this set?')) exit()
+            askDiscard(true)
           }}
         >
           Discard set
         </button>
+        <Modal open={discard} title="Discard this set?" close={() => askDiscard(false)}>
+          <p>
+            Your {count} push-up{count === 1 ? '' : 's'} won’t be saved.
+          </p>
+          <button className="primary" onClick={() => askDiscard(false)}>
+            Keep set
+          </button>
+          <button className="link danger" onClick={exit}>
+            Discard
+          </button>
+        </Modal>
         {error && <p role="alert">{error}</p>}
       </main>
     )
   return (
-    <main className={'shell session ' + (active ? 'watching' : '')}>
+    <main data-stage={stage} className={'shell session ' + (active ? 'watching' : '')}>
       <header>
         <Round icon="xmark" label={count ? 'Finish set' : 'Close'} onClick={finish} />
         <div className="pill glass">
@@ -242,7 +256,18 @@ export function Session({ prefs, exit, save }: Props) {
               Starting camera &amp; tracker…
             </div>
           ) : (
-            <strong className="rep">{count}</strong>
+            <>
+              <strong className="rep" key={count} aria-live="polite">
+                {count}
+                {count > 0 && <i className="rep-pulse" />}
+              </strong>
+              {reached && (
+                <div className="goal-badge">
+                  <Icon name="star-fill" size={16} />
+                  Daily goal reached
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : stage === 'instructions' ? (
@@ -250,8 +275,9 @@ export function Session({ prefs, exit, save }: Props) {
           <h1>Get in position.</h1>
           <Steps />
           <button className="row glass choice" onClick={() => setFront(!front)}>
-            <Icon name="camera" />
-            {front ? 'Front' : 'Rear'} camera <small>Switch</small>
+            <Icon name="camera" key={front ? 'front' : 'rear'} />
+            <span key={String(front)}>{front ? 'Front' : 'Rear'} camera</span>
+            <small>Switch</small>
           </button>
           <p className="privacy">
             <Icon name="shield-check" size={18} />
@@ -285,8 +311,20 @@ export function Session({ prefs, exit, save }: Props) {
       {stage === 'live' && (
         <>
           <div className={'cue ' + (warning ? 'warn' : '')} role="status">
-            <Icon name={warning ? 'focus-mode' : 'circle-check'} size={21} />
-            {tips[cue]}
+            <Icon
+              key={cue}
+              name={
+                warning
+                  ? 'focus-mode'
+                  : cue === 'up'
+                    ? 'arrow-up'
+                    : cue === 'down'
+                      ? 'arrow-down'
+                      : 'circle-check'
+              }
+              size={21}
+            />
+            <span key={'text-' + cue}>{tips[cue]}</span>
           </div>
           <div className="pair controls">
             <button className="primary glass" onClick={() => setStage('paused')}>

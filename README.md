@@ -11,6 +11,14 @@ An English, mobile-first PWA for counting front-facing push-ups. Built with Reac
 
 The camera uses the device’s default field of view. The preview fits the whole frame and mirrors the front view. No audio input, video uploads or recordings. Shoulder travel, arm compression and elbow flexion are smoothed relative to a calibrated starting position. A complete down-and-up cycle adds one rep. Occlusion, extreme angles or poor lighting can cause missed or incorrect counts.
 
+## Interactions
+
+- Tap the welcome dial to advance the demo. This never changes workout data.
+- Tap the Home dial to switch between daily progress and reps remaining. After reaching your goal, the second view shows extra reps.
+- Drag across the Insights chart or select a bar with the keyboard to read its value. Select the same bar again to clear it.
+- The live counter pulses once per rep. Completing a daily goal adds a separate confirmation.
+- **Profile → Settings → Reduce motion** turns off animations on this device. The app also follows the operating system’s reduced motion preference.
+
 ## Run locally
 
 Use Node.js 24.12 or later and npm.
